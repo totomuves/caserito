@@ -25,7 +25,7 @@ function etiquetaPara(d, hora, t, cuad) {
   return cuad(d.cuadras).toUpperCase();
 }
 
-export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, alAyuda, avisos, avisoMotivo, alPrenderAvisos, alCerrarAvisos, avisoQr, alCerrarAvisoQr, barrioActual, barrioLejos, barrios = [], visita = null, alVisitar = () => {}, pos = null, alVerMapa = () => {}, lugares = [], alAbrirLugar = () => {}, dropsMapa = null, diag = {}, alRecargar = () => {}, radio = 3000, alCambiarRadio = () => {}, alComoLlegar = null, destino = null, alCerrarRuta = () => {}, alVerAlbum = () => {}, seguidos = null }) {
+export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, alAyuda, avisos, avisoMotivo, alPrenderAvisos, alCerrarAvisos, avisoQr, alCerrarAvisoQr, barrioActual, barrioLejos, barrios = [], visita = null, alVisitar = () => {}, pos = null, alVerMapa = () => {}, lugares = [], alAbrirLugar = () => {}, dropsMapa = null, diag = {}, alRecargar = () => {}, radio = 3000, alCambiarRadio = () => {}, alComoLlegar = null, destino = null, alCerrarRuta = () => {}, alVerAlbum = () => {}, seguidos = null, preguntaMayor = false, alResponderMayor = () => {} }) {
   const b = barrioActual && barrioActual.barrio;
   const nombreBarrio = (b && b.nombre) || 'Barrio Italia';
   const lugar = b ? (barrioActual.dentro ? `${b.nombre} · ${b.comuna}` : b.nombre) : 'Barrio Italia';
@@ -239,6 +239,19 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         <Pressable onPress={alVerMapa} accessibilityRole="button"><Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.gris }}>{t('Ver en el mapa', 'Ver mapa')}</Text></Pressable>
       </View>
       {selectorDistancia}
+      {preguntaMayor ? (
+        <View style={{ marginHorizontal: 16, marginTop: 10, borderRadius: R(14), borderWidth: 2.5, borderColor: C.negro, backgroundColor: '#FFFFFF', padding: 14, gap: 10 }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>{t('Hay drops de bares cerca. ¿Eres mayor de 18?', 'There are bar drops nearby. Are you 18 or older?')}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Pressable onPress={() => alResponderMayor('si')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: R(12), backgroundColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{t('Sí, soy mayor', 'Yes, I am')}</Text>
+            </Pressable>
+            <Pressable onPress={() => alResponderMayor('no')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: R(12), borderWidth: 1.5, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 14 }}>{t('No', 'No')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       {paseo && comoLlegar ? (
         <Pressable onPress={() => comoLlegar({ ...paseo[paseo.length - 1], nombre: t(`Paseo: ${paseo.length} drops`, `Walk: ${paseo.length} drops`), paradas: paseo })} accessibilityRole="button"
           style={{ marginHorizontal: 16, marginTop: 10, minHeight: 44, borderRadius: R(14), backgroundColor: C.negro, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 }}>

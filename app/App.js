@@ -15,7 +15,7 @@ import { Gelasio_400Regular } from '@expo-google-fonts/gelasio/400Regular';
 import { EstiloProvider, useEstilo } from './src/estilo';
 import Cargando from './src/Cargando';
 import { supabase, explicar, esDeRed } from './src/supabase';
-import { C, F, BARRIO_ITALIA, R } from './src/tema';
+import { C, F, BARRIO_ITALIA, R, tieneCategoria } from './src/tema';
 import { IdiomaProvider, useIdioma } from './src/idioma';
 import Inicio from './src/Inicio';
 import Mapa from './src/Mapa';
@@ -62,7 +62,14 @@ function Caserito() {
   const [fuentes, errorFuentes] = useFonts({ LuckiestGuy_400Regular, Jost_700Bold, Jost_800ExtraBold, Anton_400Regular, ArchivoNarrow_700Bold, Gelasio_400Regular, Archivo_400Regular, Archivo_600SemiBold, Archivo_800ExtraBold });
   const [usuario, setUsuario] = useState(null);
   const [pos, setPos] = useState(null);
-  const [drops, setDrops] = useState([]);
+  const [dropsTodos, setDrops] = useState([]);
+  // Drops de alcohol ("Tomar") solo para mayores de 18: se pregunta una vez (Ley 21.363, nada de publicidad de alcohol a menores)
+  const [mayor, setMayorState] = useState(null); // null = no ha respondido · 'si' · 'no'
+  useEffect(() => { AsyncStorage.getItem('dropper_mayor').then((v) => v && setMayorState(v)).catch(() => {}); }, []);
+  const setMayor = (v) => { setMayorState(v); AsyncStorage.setItem('dropper_mayor', v).catch(() => {}); };
+  const esDeAlcohol = (d) => tieneCategoria(d, 'tomar');
+  const drops = React.useMemo(() => (mayor === 'si' ? dropsTodos : dropsTodos.filter((d) => !esDeAlcohol(d))), [dropsTodos, mayor]);
+  const hayDeAlcohol = mayor === null && dropsTodos.some(esDeAlcohol);
   const [pestana, setPestana] = useState('inicio');
   const [abierto, setAbierto] = useState(null);
   const [lugarAbierto, setLugarAbierto] = useState(null);
@@ -182,7 +189,8 @@ function Caserito() {
     });
   }, [pos]);
   // Mapa: TODOS los drops vigentes de la ciudad (no solo los cercanos); el inicio sigue mostrando lo de cerca
-  const [dropsMapa, setDropsMapa] = useState([]);
+  const [dropsMapaTodos, setDropsMapa] = useState([]);
+  const dropsMapa = React.useMemo(() => (mayor === 'si' ? dropsMapaTodos : dropsMapaTodos.filter((d) => !esDeAlcohol(d))), [dropsMapaTodos, mayor]);
   const [diag, setDiag] = useState({}); // para ver qué pasa cuando no aparecen drops
   useEffect(() => {
     if (!usuario) return;
@@ -200,7 +208,7 @@ function Caserito() {
   const dropsDelMapa = React.useMemo(() => { const m = new Map(dropsMapa.map((d) => [d.drop_id, d])); drops.forEach((d) => m.set(d.drop_id, d)); return [...m.values()]; }, [dropsMapa, drops]);
   const turno = useRef(0);
   const dropsRef = useRef([]);
-  dropsRef.current = drops; // si llegan respuestas desordenadas, solo vale la última pedida
+  dropsRef.current = dropsTodos; // si llegan respuestas desordenadas, solo vale la última pedida
   const cargar = useCallback(async () => {
     if (!usuario || !posBusqueda) return;
     const pos = posBusqueda;
@@ -371,7 +379,7 @@ function Caserito() {
           ) : pestana === 'ayuda' ? (
             <Ayuda alCerrar={() => setPestana('inicio')} />
           ) : pestana === 'inicio' ? (
-            <Inicio drops={drops} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); }} radio={radio} alCambiarRadio={setRadio} dropsMapa={dropsDelMapa} diag={diag} alRecargar={() => cargarRef2.current && cargarRef2.current()} usuario={usuario} pos={pos} alVerMapa={() => setPestana('mapa')} lejos={lejos} alAbrir={abrir} alRefrescar={cargar} alAyuda={() => setPestana('ayuda')} alVerAlbum={() => setPestana('album')} seguidos={seguidos}
+            <Inicio drops={drops} preguntaMayor={hayDeAlcohol} alResponderMayor={setMayor} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); }} radio={radio} alCambiarRadio={setRadio} dropsMapa={dropsDelMapa} diag={diag} alRecargar={() => cargarRef2.current && cargarRef2.current()} usuario={usuario} pos={pos} alVerMapa={() => setPestana('mapa')} lejos={lejos} alAbrir={abrir} alRefrescar={cargar} alAyuda={() => setPestana('ayuda')} alVerAlbum={() => setPestana('album')} seguidos={seguidos}
               avisoQr={avisoQr} alCerrarAvisoQr={() => setAvisoQr('')} barrioActual={barrioDe(pos, barrios)} barrioLejos={centroLejos && centroLejos.nombre}
               barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto}
               avisos={avisos} avisoMotivo={avisoMotivo} alPrenderAvisos={prenderAvisos} alCerrarAvisos={cerrarAvisos} />
