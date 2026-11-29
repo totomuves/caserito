@@ -1,5 +1,5 @@
 import PinLocal from './PinLocal.jsx';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LaminaLocal } from './arteLocal.jsx';
 import { supabase, explicar } from './supabase.js';
 import { subirImagen } from './imagenes.js';
@@ -17,6 +17,19 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
   const [repNecesarias, setRepNecesarias] = useState((local && local.repetidas_necesarias) || '');
   const [repPremio, setRepPremio] = useState((local && local.repetidas_premio) || '');
   const [direccion, setDireccion] = useState((local && local.direccion) || '');
+  // ¿En la calle o dentro de un mall, patio o mercado?
+  const [donde, setDonde] = useState(local && local.piso_id ? 'lugar' : 'calle');
+  const [lugares, setLugares] = useState([]);
+  const [lugarId, setLugarId] = useState('');
+  const [pisoId, setPisoId] = useState((local && local.piso_id) || '');
+  const [marca, setMarca] = useState(local && local.plano_x != null ? { x: local.plano_x, y: local.plano_y } : null);
+  useEffect(() => {
+    supabase.rpc('lugares_mapa').then(({ data }) => {
+      const ls = data || [];
+      setLugares(ls);
+      if (local && local.piso_id) { const g = ls.find((x) => (x.pisos || []).some((p) => p.id === local.piso_id)); if (g) setLugarId(g.id); }
+    });
+  }, []);
   const [pos, setPos] = useState(null);
   const puntoActual = (() => { const h = local && local.ubicacion; if (!h || typeof h !== 'string' || h.length < 50) return null; try { const b = new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16))); const v = new DataView(b.buffer); const le = b[0] === 1; let o = 5; if (v.getUint32(1, le) & 0x20000000) o += 4; return { lng: v.getFloat64(o, le), lat: v.getFloat64(o + 8, le) }; } catch (e) { return null; } })();
   const [logo, setLogo] = useState((local && local.logo_url) || '');
@@ -53,11 +66,20 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
 
 
   const usaCocina = categorias.some((c) => CON_COCINA.includes(c));
+  const lugar = lugares.find((g) => g.id === lugarId) || null;
+  const pisosLugar = lugar ? (lugar.pisos || []) : [];
+  const piso = pisosLugar.find((p) => p.id === pisoId) || null;
+  // Malls y patios ordenados del más cercano al más lejano (si sabemos dónde estás)
+  const ref = pos || puntoActual;
+  const lugaresOrden = lugares.slice().sort((a, b) => (ref ? Math.hypot(a.lat - ref.lat, a.lng - ref.lng) - Math.hypot(b.lat - ref.lat, b.lng - ref.lng) : a.nombre.localeCompare(b.nombre)));
+  const elegirLugar = (id) => { setLugarId(id); const g = lugares.find((x) => x.id === id); const ps = g ? g.pisos || [] : []; setPisoId(ps.length === 1 ? ps[0].id : ''); setMarca(null); };
+  const tocarPlano = (e) => { const r = e.currentTarget.getBoundingClientRect(); setMarca({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }); };
 
   async function guardar(e) {
     e.preventDefault();
     if (!categorias.length) { setError('Elige al menos una categoría.'); return; }
-    if (!editando && !pos) { setError('Marca la ubicación estando dentro del local.'); return; }
+    if (donde === 'lugar' && (!lugar || !piso)) { setError('Elige el mall, patio o mercado y el piso donde está tu local.'); return; }
+    if (!editando && !pos && donde !== 'lugar') { setError('Marca la ubicación estando dentro del local.'); return; }
     setGuardando(true); setError('');
     const campos = {
       nombre: nombre.trim(),
@@ -65,7 +87,7 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
       categoria: categorias[0],
       cocina_pais: usaCocina ? cocina : null,
       producto_estrella: estrella.trim() || null,
-      direccion: direccion.trim() || null,
+      direccion: donde === 'lugar' && lugar ? `${lugar.nombre}${piso && pisosLugar.length > 1 ? `, ${piso.nombre || `piso ${piso.nivel}`}` : ''}` : direccion.trim() || null,
       logo_url: logo || null,
     };
     // Repetidas: solo si ya existe la columna (SQL 014) o si el local las configuró
@@ -74,10 +96,19 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
       campos.repetidas_premio = repNecesarias && repPremio.trim() ? repPremio.trim() : null;
     }
     if (pos) campos.ubicacion = `SRID=4326;POINT(${pos.lng} ${pos.lat})`;
+    if (donde === 'lugar' && lugar) campos.ubicacion = `SRID=4326;POINT(${lugar.lng} ${lugar.lat})`; // adentro de un mall el GPS falla: usamos el punto del mall
     const r = editando
       ? await supabase.from('locales').update(campos).eq('id', local.id).select().single()
       : await supabase.from('locales').insert({ ...campos, dueno_id: usuario.id }).select().single();
     if (!r.error && !editando) await supabase.from('perfiles').update({ rol: 'local' }).eq('id', usuario.id);
+    if (!r.error) {
+      // Mall o patio: se guarda aparte (SQL 036). Si todavía no está, el local queda guardado igual.
+      const enLugar = donde === 'lugar' && piso;
+      if (enLugar || (local && local.piso_id)) {
+        const u = await supabase.rpc('ubicar_mi_local', { p_local: r.data.id, p_piso: enLugar ? piso.id : null, p_x: enLugar && marca ? marca.x : null, p_y: enLugar && marca ? marca.y : null });
+        if (!u.error) Object.assign(r.data, { piso_id: enLugar ? piso.id : null, plano_x: enLugar && marca ? marca.x : null, plano_y: enLugar && marca ? marca.y : null });
+      }
+    }
     setGuardando(false);
     if (r.error) { setError(explicar(r.error)); return; }
     alGuardar(r.data);
@@ -142,9 +173,6 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
       <label className="campo">Tu producto estrella (para la lámina del álbum)
         <input value={estrella} onChange={(e) => setEstrella(e.target.value)} placeholder="Ej: arepa, cortado, vinilo, chaqueta vintage" />
       </label>
-      <label className="campo">Dirección
-        <input value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Ej: Av. Italia 1234" />
-      </label>
       <div className="tarjeta">
         <b>Láminas repetidas</b>
         <p className="ayuda">Cada vez que un caserito vuelve a canjear en tu local, gana una lámina repetida. Elige qué le das cuando junta varias: es un buen motivo para que vuelva.</p>
@@ -159,6 +187,45 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
         )}
       </div>
       <div className="tarjeta">
+        <b>¿Dónde está tu local?</b>
+        <div className="pildoras">
+          <button type="button" className={'pildora' + (donde === 'calle' ? ' activa' : '')} onClick={() => setDonde('calle')}>En la calle</button>
+          <button type="button" className={'pildora' + (donde === 'lugar' ? ' activa' : '')} onClick={() => setDonde('lugar')} disabled={!lugares.length}>En un mall, patio o mercado</button>
+        </div>
+        {donde === 'calle' ? (
+          <label className="campo">Dirección
+            <input value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Ej: Av. Italia 1234" />
+          </label>
+        ) : (
+          <>
+            <div className="pildoras">
+              {lugaresOrden.map((g) => (
+                <button type="button" key={g.id} className={'pildora' + (g.id === lugarId ? ' activa' : '')} onClick={() => elegirLugar(g.id)}>{g.nombre}</button>
+              ))}
+            </div>
+            {lugar && pisosLugar.length > 1 && (
+              <div className="campo">¿En qué piso?
+                <div className="pildoras">
+                  {pisosLugar.map((p) => (
+                    <button type="button" key={p.id} className={'pildora' + (p.id === pisoId ? ' activa' : '')} onClick={() => { setPisoId(p.id); setMarca(null); }}>{p.nombre || `Piso ${p.nivel}`}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {piso && piso.plano_url && (
+              <div className="campo">Toca en el plano dónde está tu local
+                <div onClick={tocarPlano} role="button" aria-label="Plano del piso: toca donde está tu local" style={{ position: 'relative', border: '2.5px solid var(--negro)', cursor: 'crosshair', background: '#fff' }}>
+                  <img src={piso.plano_url} alt="" style={{ width: '100%', display: 'block' }} />
+                  {marca && <span style={{ position: 'absolute', left: `${marca.x * 100}%`, top: `${marca.y * 100}%`, width: 18, height: 18, marginLeft: -9, marginTop: -9, borderRadius: '50%', background: 'var(--rojo)', border: '3px solid var(--negro)' }} />}
+                </div>
+              </div>
+            )}
+            {lugar && piso && <p className="ayuda">Tu local aparece dentro de <b>{lugar.nombre}</b>{pisosLugar.length > 1 ? `, ${piso.nombre || `piso ${piso.nivel}`}` : ''}. Adentro el GPS falla, así que usamos el punto del {lugar.tipo === 'mall' ? 'mall' : 'lugar'}.</p>}
+            <p className="ayuda">¿No está tu mall o patio? Escríbenos y lo agregamos.</p>
+          </>
+        )}
+      </div>
+      <div className="tarjeta" style={donde === 'lugar' ? { display: 'none' } : undefined}>
         <b>Ubicación del local</b>
         <p className="ayuda">{editando ? 'Si quedó mal, arrastra el pin hasta la puerta del local, o aprieta el botón estando adentro.' : 'Aprieta el botón estando dentro del local. Así los caseritos te encuentran a la cuadra exacta.'}</p>
         <button type="button" className="boton negro" onClick={ubicar}>{pos ? 'Ubicación marcada ✓' : 'Estoy en mi local'}</button>
