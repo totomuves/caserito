@@ -77,6 +77,22 @@
 </style>
 </head>
 <body>
+<div id="aviso-lanzamiento" hidden style="background:#111111;border-bottom:3px solid #111111">
+  <a href="#sumarme" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;padding:12px 16px;color:#FFD100;text-decoration:none;text-align:center">
+    <b style="font-weight:900;font-size:15px;letter-spacing:.3px">LANZAMOS EL SÁBADO 2 DE ENERO EN BARRIO ITALIA</b>
+    <span style="font-weight:600;font-size:14px;color:#FFFFFF">Súmate antes y tu local aparece desde el primer día.</span>
+    <span id="lanz-dias" style="background:#FFD100;color:#111111;font-weight:900;font-size:12px;padding:3px 8px"></span>
+  </a>
+</div>
+<script>
+(function(){ /* Aviso de lanzamiento: se esconde solo pasado el 2 de enero de 2027 */
+  var h=new Date(), hoy=new Date(h.getFullYear(),h.getMonth(),h.getDate()), dia=new Date(2027,0,2);
+  var d=Math.round((dia-hoy)/86400000); if(d<0) return;
+  document.getElementById('aviso-lanzamiento').hidden=false;
+  document.getElementById('lanz-dias').textContent = d===0 ? '¡ES HOY!' : (d===1 ? 'FALTA 1 DÍA' : 'FALTAN '+d+' DÍAS');
+})();
+</script>
+
 <header>
   <div class="envoltorio fila">
     <a href="/conoce/" aria-label="Dropper" style="display:flex;gap:8px;align-items:center"><img src="/marca/dropper-icono.svg?v=4" alt="" style="height:38px;border-radius:9px"><img class="logo" src="/marca/dropper-letras.svg?v=4" alt="Dropper"></a>
@@ -166,7 +182,7 @@
   <section aria-labelledby="lanzamiento">
     <h2 id="lanzamiento" class="letrista">EL DÍA DE DROPPER</h2>
     <div class="tarjeta">
-      <p>Lanzamos un sábado con <strong>todos los locales fundadores soltando drops el mismo día</strong>, en horarios distintos: cafés en la mañana, almuerzos al mediodía, tiendas y bares en la tarde. Así el mapa se llena y la gente recorre el barrio de local en local. Tú solo preparas un drop para ese día.</p>
+      <p>Lanzamos el <strong>sábado 2 de enero en Barrio Italia</strong>, con <strong>todos los locales fundadores soltando drops el mismo día</strong>, en horarios distintos: cafés en la mañana, almuerzos al mediodía, tiendas y bares en la tarde. Así el mapa se llena y la gente recorre el barrio de local en local. Tú solo preparas un drop para ese día.</p>
     </div>
   </section>
 

@@ -29,6 +29,7 @@ import { barrioDe } from './src/barrios';
 import { useSeguidos } from './src/seguir';
 import Entrega from './src/Entrega';
 import Permiso from './src/Permiso';
+import { AvisoLanzamiento, lanzamientoActivo, CLAVE_LANZAMIENTO } from './src/Lanzamiento';
 import { estadoAvisos, activarAvisos, descartarAvisos, ubicarAviso, alTocarAviso, avisarPuerta, avisarBarrio, avisarNuevos } from './src/avisos';
 
 export default function App() {
@@ -137,6 +138,13 @@ function Caserito() {
       setPermiso(dada ? 'si' : 'pedir');
     })();
   }, []);
+  // 1c) Aviso del lanzamiento: una sola vez, y desaparece solo pasado el día
+  const [verLanzamiento, setVerLanzamiento] = useState(false);
+  useEffect(() => {
+    if (!lanzamientoActivo()) return;
+    AsyncStorage.getItem(CLAVE_LANZAMIENTO).then((v) => { if (!v) setVerLanzamiento(true); }).catch(() => {});
+  }, []);
+  const cerrarLanzamiento = () => { setVerLanzamiento(false); AsyncStorage.setItem(CLAVE_LANZAMIENTO, 'visto').catch(() => {}); };
   const listoPermiso = (si) => { AsyncStorage.setItem('dropper_permiso', 'visto').catch(() => {}); setPermiso(si ? 'si' : 'no'); };
 
   // 2) Ubicación (si no la da, usamos el centro de Barrio Italia)
@@ -391,6 +399,7 @@ function Caserito() {
             <Album usuario={usuario} alIrAlMapa={() => setPestana('mapa')} barrios={barrios} barrioInicial={(visita || barrioDe(pos, barrios).barrio || {}).id} />
           )}
 
+          {verLanzamiento && permiso && permiso !== 'pedir' && !dropAbierto ? <AvisoLanzamiento t={t} alCerrar={cerrarLanzamiento} /> : null}
           {entrega && !dropAbierto ? <Entrega drop={entrega} t={t} alAbrir={() => { setAbierto(entrega.drop_id); setEntrega(null); }} alCerrar={() => setEntrega(null)} /> : null}
           {!dropAbierto && (
             <View style={{ position: 'absolute', left: 12, right: 12, bottom: 14, height: 64, backgroundColor: C.papel, borderWidth: estilo === 'moderno' ? 1 : 3, borderColor: C.borde, borderRadius: R(22), overflow: 'hidden', flexDirection: 'row', zIndex: 5000, elevation: 20, shadowColor: C.sombra, shadowOffset: estilo === 'moderno' ? { width: 0, height: 6 } : { width: 5, height: 5 }, shadowOpacity: 1, shadowRadius: estilo === 'moderno' ? 14 : 0 }}>

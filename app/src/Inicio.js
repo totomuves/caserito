@@ -14,6 +14,7 @@ import { marcarVisitado } from './Poster';
 import { ArteLocal } from './arteLocal';
 import { caminar } from './Drop';
 import { registrar } from './seguir';
+import { FranjaLanzamiento } from './Lanzamiento';
 import Svg, { Path } from 'react-native-svg';
 
 function etiquetaPara(d, hora, t, cuad) {
@@ -252,6 +253,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
           </View>
         </View>
       ) : null}
+      <FranjaLanzamiento t={t} />
       {paseo && comoLlegar ? (
         <Pressable onPress={() => comoLlegar({ ...paseo[paseo.length - 1], nombre: t(`Paseo: ${paseo.length} drops`, `Walk: ${paseo.length} drops`), paradas: paseo })} accessibilityRole="button"
           style={{ marginHorizontal: 16, marginTop: 10, minHeight: 44, borderRadius: R(14), backgroundColor: C.negro, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 }}>
