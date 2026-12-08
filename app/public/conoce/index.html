@@ -7,7 +7,7 @@
 <meta name="description" content="Dropper: ofertas cortas de los cafés, bares, restaurantes y tiendas que tienes cerca. Pocos cupos, por poco tiempo: llegas, muestras tu código y pagas menos. Gratis.">
 <meta property="og:title" content="Dropper · Tu barrio suelta drops">
 <meta property="og:description" content="Ofertas de barrio por cuadra, láminas para tu álbum y pósters de cada mall.">
-<meta property="og:image" content="https://dropper.site/conoce/img/inicio-real.jpg?v=2">
+<meta property="og:image" content="https://dropper.site/conoce/img/inicio-real.jpg?v=3">
 <link rel="icon" type="image/svg+xml" href="/icono.svg?v=3">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
@@ -41,7 +41,7 @@
   .hero .ancho { display:grid; grid-template-columns:1.1fr .9fr; gap:30px; align-items:center; padding-top:56px; padding-bottom:0; }
   .hero h1 { font-size:clamp(46px, 8vw, 92px); line-height:.92; letter-spacing:-3px; margin:0; font-weight:900; }
   .hero p.bajada { font-size:21px; max-width:520px; margin:20px 0 0; font-weight:600; }
-  .hero .tel { align-self:end; justify-self:center; width:min(360px, 90%); border-radius:36px 36px 0 0; border:3px solid var(--ne); border-bottom:0; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.18); background:#fff; }
+  .hero .tel { position:relative; z-index:1; align-self:end; justify-self:center; width:min(360px, 90%); border-radius:36px 36px 0 0; border:3px solid var(--ne); border-bottom:0; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.18); background:#fff; }
   .hero .circulo { position:absolute; right:-120px; top:-120px; width:360px; height:360px; border-radius:50%; background:var(--ro); }
   .hero .cuadro { position:absolute; left:0; bottom:0; width:120px; height:70px; background:var(--az); }
   @media (max-width:860px) { .hero .ancho { grid-template-columns:1fr; padding-top:36px; } .hero .tel { width:min(320px, 86%); } }
@@ -128,7 +128,7 @@
         <a class="btn blanco" href="#locales">Tengo un local</a>
       </div>
     </div>
-    <div class="tel"><img src="/conoce/img/inicio-real.jpg?v=2" alt="Pantalla de inicio de Dropper: saludo, mapa del barrio con las láminas de los locales, brújula y categorías" width="828" height="1535" loading="eager"></div>
+    <div class="tel"><img src="/conoce/img/inicio-real.jpg?v=3" alt="Pantalla de inicio de Dropper: saludo, mapa del barrio con las láminas de los locales, brújula y categorías" width="828" height="1165" loading="eager"></div>
   </div>
 </header>
 
@@ -165,7 +165,7 @@
     <div class="eti">La app</div>
     <h2>Así se ve Dropper.</h2>
     <div class="pantallas">
-      <div class="pantalla"><img src="/conoce/img/inicio-real.jpg?v=2" alt="Inicio con el mapa del barrio y las láminas de los locales" loading="lazy"><b>Inicio</b><span>Tu barrio en un mapa con brújula, las láminas de cada local y los drops ordenados del más cercano al más lejano.</span></div>
+      <div class="pantalla"><img src="/conoce/img/inicio-real.jpg?v=3" alt="Inicio con el mapa del barrio y las láminas de los locales" loading="lazy"><b>Inicio</b><span>Tu barrio en un mapa con brújula, las láminas de cada local y los drops ordenados del más cercano al más lejano.</span></div>
       <div class="pantalla"><img src="/conoce/img/laminas.png" alt="Láminas Bauhaus de distintos locales: café, pizzería, bar, heladería, librería y más" loading="lazy"><b>Láminas</b><span>Una por local, generadas en estilo Bauhaus. Cada una se parece a su local.</span></div>
       <div class="pantalla"><img src="/conoce/img/kit-poster.png" alt="Póster de vitrina de un local con QR y su lámina" loading="lazy"><b>En la vitrina</b><span>Cada local tiene su kit: póster, stickers y tarjeta de mesa con su QR.</span></div>
     </div>
