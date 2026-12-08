@@ -151,7 +151,7 @@ function Lugar({ g, barrios, locales, tiendas, alCambiar }) {
         if (!estructura.edificios.length) { await supabase.from('pisos').update({ proporcion }).eq('id', p.id); continue; }
         const { blob, proporcion: prop } = await dibujarPlano({ estructura, nivel: p.nivel, caja });
         const ruta = `${g.id}/osm-${p.id}-${Date.now()}.png`;
-        const up = await supabase.storage.from('caserito-planos').upload(ruta, blob, { contentType: 'image/png', upsert: true });
+        const up = await supabase.storage.from('caserito-planos').upload(ruta, blob, { contentType: 'image/png' });
         if (up.error) throw up.error;
         const url = supabase.storage.from('caserito-planos').getPublicUrl(ruta).data.publicUrl;
         await supabase.from('pisos').update({ plano_url: url, proporcion: Math.round(prop * 1000) / 1000 }).eq('id', p.id);
@@ -247,12 +247,12 @@ function EditorPiso({ piso, g, locales, tiendas = [], alCambiar }) {
     });
     const ext = (archivo.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
     const ruta = `${g.id}/${piso.id}-${Date.now()}.${ext}`;
-    const up = await supabase.storage.from('caserito-planos').upload(ruta, archivo, { contentType: archivo.type || 'image/png', upsert: true });
+    const up = await supabase.storage.from('caserito-planos').upload(ruta, archivo, { contentType: archivo.type || 'image/png' });
     if (up.error) { setSubiendo(false); setMsg(explicar(up.error)); return; }
     const url = supabase.storage.from('caserito-planos').getPublicUrl(ruta).data.publicUrl;
     const { error } = await supabase.from('pisos').update({ plano_url: url, proporcion: Math.round(proporcion * 1000) / 1000 }).eq('id', piso.id);
     setSubiendo(false);
-    if (error) setMsg(explicar(error)); else { setMsg('Plano subido ✓'); alCambiar(); }
+    if (error) setMsg(explicar(error)); else { setMsg('Plano guardado ✓ Ya se ve en la app. Ahora elige un local abajo y toca su lugar en el plano.'); alCambiar(); }
   }
 
   async function ubicar(e) {
