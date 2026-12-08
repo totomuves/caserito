@@ -32,7 +32,7 @@ function useTiendasDelLugar(lugar) {
 const TIPO = { patio: 'PATIO', mall: 'MALL' };
 
 // El plano de un piso con las láminas encima. compacto = tarjeta del inicio.
-export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = false, alVerTodo }) {
+export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = false, alVerTodo, reservado = 360 }) {
   const { t } = useIdioma();
   const pisos = lugar.pisos || [];
   const [pisoId, setPisoId] = useState(pisos[0] && pisos[0].id);
@@ -50,10 +50,11 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
   const lam = compacto ? 30 : 44;
   // Vista libre: arrastrar, pellizcar (o rueda del mouse) y botones. Las láminas mantienen su tamaño.
   // el plano completo cabe en la ventana (si es vertical, se achica a lo ancho)
-  const maxAlto = compacto ? 260 : Math.max(320, Math.round(Dimensions.get('window').height * 0.62));
+  // lo que queda libre entre el encabezado, el álbum chico y la barra de abajo
+  const maxAlto = compacto ? 260 : Math.max(280, Math.round(Dimensions.get('window').height - reservado - (pisos.length > 1 ? 46 : 0)));
   const ch = alto ? Math.min(alto, maxAlto) : 0;
   const cw = alto ? (ch === alto ? ancho : ch * (piso.proporcion || 1.4)) : 0;
-  const altoVista = compacto ? ch : Math.max(ch, Math.min(420, maxAlto));
+  const altoVista = compacto ? ch : Math.max(ch, Math.min(380, maxAlto));
   const [vista, setVista] = useState({ s: 1, x: 0, y: 0 });
   const v = useRef(vista); v.current = vista;
   const medidas = useRef({ ancho: 0, alto: 0, altoVista: 0, cw: 0 }); medidas.current = { ancho, alto: ch, altoVista, cw };
@@ -213,13 +214,66 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
   );
 }
 
+// Las láminas que ya tienes de los locales de este lugar
+function useMisLaminas(ids) {
+  const [mias, setMias] = useState({});
+  useEffect(() => {
+    if (!ids.length) { setMias({}); return; }
+    let vivo = true;
+    supabase.auth.getSession().then(({ data }) => {
+      const uid = data && data.session && data.session.user && data.session.user.id;
+      if (!uid) return;
+      supabase.from('laminas').select('local_id').eq('usuario_id', uid).in('local_id', ids)
+        .then(({ data: d }) => { if (vivo) { const m = {}; (d || []).forEach((x) => { m[x.local_id] = true; }); setMias(m); } });
+    });
+    return () => { vivo = false; };
+  }, [ids.join(',')]);
+  return mias;
+}
+
+// Álbum chico del lugar: un anexo del álbum del barrio
+function AlbumLugar({ lugar }) {
+  const { t } = useIdioma();
+  const locales = useLocalesDelLugar(lugar);
+  const mias = useMisLaminas(locales.map((l) => l.id));
+  const tengo = locales.filter((l) => mias[l.id]).length;
+  const total = locales.length;
+  return (
+    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: C.papel, borderWidth: 2, borderColor: C.negro, padding: 10,
+      shadowColor: C.negro, shadowOffset: { width: 4, height: 4 }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 }}>
+      <PosterLugar lugar={lugar} ancho={62} />
+      <View style={{ flex: 1, gap: 5 }}>
+        <Text style={{ fontFamily: F.negrita, fontSize: 10, letterSpacing: 1.5 }}>{t('ÁLBUM DEL', 'ÁLBUM DEL')} {TIPO[lugar.tipo] || 'PATIO'} · {t('ANEXO DEL BARRIO', 'NEIGHBORHOOD EXTRA')}</Text>
+        {total ? (
+          <>
+            <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>{tengo} {t('de', 'of')} {total} {t('láminas', 'láminas')}</Text>
+            <View style={{ height: 8, backgroundColor: '#E4E4E9', borderWidth: 1.5, borderColor: C.negro }}>
+              <View style={{ width: `${(tengo / total) * 100}%`, height: '100%', backgroundColor: C.amarillo }} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+              {locales.slice(0, 9).map((l) => (
+                <View key={l.id} style={{ borderWidth: 1.5, borderColor: C.negro, opacity: mias[l.id] ? 1 : 0.35 }}>
+                  <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={22} alto={22} borde={false} imagen={mias[l.id] ? l.logo_url : null} />
+                </View>
+              ))}
+              {total > 9 ? <Text style={{ fontFamily: F.negrita, fontSize: 11, alignSelf: 'center' }}>+{total - 9}</Text> : null}
+            </View>
+          </>
+        ) : (
+          <Text style={{ fontFamily: F.media, fontSize: 13, color: C.gris }}>{t('Pronto vas a poder juntar las láminas de los locales de aquí.', 'Soon you can collect the láminas of the shops here.')}</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
 // Pantalla completa del patio o mall
 export default function Plano({ lugar, drops, alAbrir, alCerrar }) {
   const { t } = useIdioma();
   const n = Number(lugar.locales || 0);
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
-      <View style={{ backgroundColor: C.amarillo, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+      <View style={{ backgroundColor: C.amarillo, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable onPress={alCerrar} accessibilityRole="button" accessibilityLabel={t('Volver', 'Back')}
           style={{ width: 44, height: 44, borderRadius: R(16), backgroundColor: C.papel, borderWidth: 2, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: F.negrita, fontSize: 20 }}>←</Text>
@@ -229,11 +283,9 @@ export default function Plano({ lugar, drops, alAbrir, alCerrar }) {
           <Text style={{ ...letrista, fontSize: 24 }} numberOfLines={1}>{lugar.nombre}</Text>
         </View>
       </View>
-      <View style={{ alignItems: 'center', paddingTop: 16 }}>
-        <PosterLugar lugar={lugar} ancho={170} />
-      </View>
-      <View style={{ padding: 16 }}>
-        <PlanoLugar lugar={lugar} drops={drops} alAbrir={alAbrir} />
+      <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 12 }}>
+        <PlanoLugar lugar={lugar} drops={drops} alAbrir={alAbrir} reservado={230} />
+        <AlbumLugar lugar={lugar} />
       </View>
     </ScrollView>
   );
