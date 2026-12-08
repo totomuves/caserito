@@ -23,6 +23,9 @@ export function PosterLugar({ lugar, ancho = 180, bloqueado = false, compacto = 
   const pisos = (lugar.pisos || []).length || 1;
   const alto = ancho * 1.5;
   const v = (s >>> 5) % 3;
+  // el nombre no se corta a mitad de palabra: la palabra más larga cabe en una línea
+  const larga = Math.max(...String(lugar.nombre || '').split(/\s+/).map((w) => w.length), 1);
+  const tam = Math.min(ancho * 0.15, (ancho * 0.7) / (larga * 0.66));
   return (
     <View style={{ width: ancho, height: alto, backgroundColor: f, overflow: 'hidden', borderWidth: 2.5, borderColor: NE }} accessibilityRole="image" accessibilityLabel={`Póster de ${lugar.nombre}`}>
       <Svg width={ancho} height={alto} viewBox="0 0 100 150" style={{ position: 'absolute', left: 0, top: 0 }}>
@@ -46,7 +49,7 @@ export function PosterLugar({ lugar, ancho = 180, bloqueado = false, compacto = 
       </Svg>
       <View style={{ position: 'absolute', left: ancho * 0.07, right: ancho * 0.2, bottom: ancho * 0.08 }}>
         <Text style={{ fontFamily: F.negrita, fontSize: ancho * 0.055, letterSpacing: 2, color: tinta }}>{lugar.tipo === 'mall' ? `MALL · ${pisos} ${pisos === 1 ? 'PISO' : 'PISOS'}` : 'PATIO'}</Text>
-        <Text style={{ fontFamily: F.negrita, fontSize: ancho * 0.15, lineHeight: ancho * 0.15, letterSpacing: -1, color: tinta }} numberOfLines={3}>{String(lugar.nombre).toUpperCase()}</Text>
+        <Text style={{ fontFamily: F.negrita, fontSize: tam, lineHeight: tam * 1.02, letterSpacing: -1, color: tinta }} numberOfLines={3}>{String(lugar.nombre).toUpperCase()}</Text>
       </View>
       {bloqueado ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: alto * 0.42, alignItems: 'center' }}>

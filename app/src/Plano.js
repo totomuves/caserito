@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Dimensions, Image, PanResponder, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { supabase } from './supabase';
 import { C, F, R, letrista, precio, textoCategoria } from './tema';
 import { ArteLocal } from './arteLocal';
@@ -49,14 +49,18 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
   const alto = ancho && piso ? ancho / (piso.proporcion || 1.4) : 0;
   const lam = compacto ? 30 : 44;
   // Vista libre: arrastrar, pellizcar (o rueda del mouse) y botones. Las láminas mantienen su tamaño.
-  const altoVista = compacto ? alto : Math.max(alto, 420);
+  // el plano completo cabe en la ventana (si es vertical, se achica a lo ancho)
+  const maxAlto = compacto ? 260 : Math.max(320, Math.round(Dimensions.get('window').height * 0.62));
+  const ch = alto ? Math.min(alto, maxAlto) : 0;
+  const cw = alto ? (ch === alto ? ancho : ch * (piso.proporcion || 1.4)) : 0;
+  const altoVista = compacto ? ch : Math.max(ch, Math.min(420, maxAlto));
   const [vista, setVista] = useState({ s: 1, x: 0, y: 0 });
   const v = useRef(vista); v.current = vista;
-  const medidas = useRef({ ancho: 0, alto: 0, altoVista: 0 }); medidas.current = { ancho, alto, altoVista };
+  const medidas = useRef({ ancho: 0, alto: 0, altoVista: 0, cw: 0 }); medidas.current = { ancho, alto: ch, altoVista, cw };
   const limitar = (s, x, y) => {
     const m = medidas.current;
     const s2 = Math.min(6, Math.max(1, s));
-    const lx = Math.max(0, (m.ancho * s2 - m.ancho) / 2) + 60, ly = Math.max(0, (m.alto * s2 - m.altoVista) / 2) + 60;
+    const lx = Math.max(0, (m.cw * s2 - m.ancho) / 2) + 60, ly = Math.max(0, (m.alto * s2 - m.altoVista) / 2) + 60;
     return { s: s2, x: Math.min(lx, Math.max(-lx, x)), y: Math.min(ly, Math.max(-ly, y)) };
   };
   const mover = (s, x, y) => setVista(limitar(s, x, y));
@@ -110,7 +114,7 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
 
       <View ref={caja} onLayout={(e) => setAncho(e.nativeEvent.layout.width)} {...(compacto ? {} : gesto.panHandlers)}
         style={{ width: '100%', height: altoVista || 220, borderRadius: R(18), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: '#FFF3B0', ...(compacto ? {} : { touchAction: 'none', cursor: 'grab' }) }}>
-        <View style={{ position: 'absolute', left: 0, top: ((altoVista || 220) - (alto || 220)) / 2, width: ancho, height: alto || 220,
+        <View style={{ position: 'absolute', left: (ancho - (cw || ancho)) / 2, top: ((altoVista || 220) - (ch || 220)) / 2, width: cw || ancho, height: ch || 220,
           transform: [{ translateX: vista.x }, { translateY: vista.y }, { scale: vista.s }, { rotate: `${-rumbo}deg` }] }}>
         {piso && !piso.plano_url && grises.length ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 6, bottom: 4 }}>
@@ -126,13 +130,13 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
         )}
         {alto ? grises.map((x) => (
           <Pressable key={x.osm_id} onPress={() => setTocada(tocada && tocada.osm_id === x.osm_id ? null : x)} hitSlop={8} accessibilityLabel={x.nombre}
-            style={{ position: 'absolute', left: x.plano_x * ancho - 4, top: x.plano_y * alto - 4, flexDirection: 'row', alignItems: 'center', gap: 3, ...derecho }}>
+            style={{ position: 'absolute', left: x.plano_x * cw - 4, top: x.plano_y * ch - 4, flexDirection: 'row', alignItems: 'center', gap: 3, ...derecho }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tocada && tocada.osm_id === x.osm_id ? C.negro : '#9A9A9A', borderWidth: 1, borderColor: '#FFFFFF' }} />
             {conNombres || vista.s >= 2 ? <Text numberOfLines={1} style={{ fontFamily: F.media, fontSize: 8, color: '#666', maxWidth: 70 }}>{x.nombre}</Text> : null}
           </Pressable>
         )) : null}
         {tocada && alto ? (
-          <View pointerEvents="none" style={{ position: 'absolute', left: tocada.plano_x * ancho - 70, top: tocada.plano_y * alto - 44, width: 140, backgroundColor: C.negro, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, zIndex: 5, ...derecho }}>
+          <View pointerEvents="none" style={{ position: 'absolute', left: tocada.plano_x * cw - 70, top: tocada.plano_y * ch - 44, width: 140, backgroundColor: C.negro, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, zIndex: 5, ...derecho }}>
             <Text numberOfLines={2} style={{ fontFamily: F.negrita, fontSize: 11, color: '#FFFFFF' }}>{tocada.nombre}</Text>
             <Text style={{ fontFamily: F.media, fontSize: 9, color: '#CCCCCC' }}>{t('Aún no está en Dropper', 'Not on Dropper yet')}</Text>
           </View>
@@ -142,7 +146,7 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
           const caja_ = lam + 12, altoCaja = lam + (d ? 46 : 30);
           return (
             <Pressable key={l.id} onPress={() => (d ? alAbrir(d) : null)} accessibilityLabel={`${l.nombre}${d ? ' · drop' : ''}`}
-              style={{ position: 'absolute', left: l.plano_x * ancho - caja_ / 2, top: l.plano_y * alto - altoCaja / 2, width: caja_, alignItems: 'center', zIndex: d ? 3 : 2, ...derecho }}>
+              style={{ position: 'absolute', left: l.plano_x * cw - caja_ / 2, top: l.plano_y * ch - altoCaja / 2, width: caja_, alignItems: 'center', zIndex: d ? 3 : 2, ...derecho }}>
               {d ? (
                 <View style={{ backgroundColor: C.amarillo, borderWidth: 1.5, borderColor: C.negro, paddingHorizontal: 5, paddingVertical: 1, marginBottom: 2 }}>
                   <Text style={{ fontFamily: F.negrita, fontSize: 10 }}>{d.tipo === 'sorpresa' ? '¿?' : (precio(d.precio) || 'DROP')}</Text>
