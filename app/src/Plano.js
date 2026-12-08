@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, PanResponder, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { supabase } from './supabase';
 import { C, F, R, letrista, precio, textoCategoria } from './tema';
 import { ArteLocal } from './arteLocal';
@@ -13,7 +13,7 @@ function useLocalesDelLugar(lugar) {
   const ids = (lugar && lugar.pisos || []).map((p) => p.id);
   useEffect(() => {
     if (!ids.length) { setLocales([]); return; }
-    supabase.from('locales').select('id, nombre, categoria, producto_estrella, piso_id, plano_x, plano_y')
+    supabase.from('locales').select('id, nombre, categoria, producto_estrella, piso_id, plano_x, plano_y, logo_url')
       .in('piso_id', ids).eq('activo', true)
       .then(({ data }) => setLocales(data || []));
   }, [ids.join(',')]);
@@ -47,13 +47,50 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
   const aca = locales.filter((l) => piso && l.piso_id === piso.id && l.plano_x != null);
   const conDrop = aca.filter((l) => dropDe[l.id]);
   const alto = ancho && piso ? ancho / (piso.proporcion || 1.4) : 0;
-  const lam = compacto ? 30 : 40;
-  // Zoom (botones) y brújula: el plano sale con el norte arriba, así que puede girar con el teléfono
-  const [zoom, setZoom] = useState(1);
+  const lam = compacto ? 30 : 44;
+  // Vista libre: arrastrar, pellizcar (o rueda del mouse) y botones. Las láminas mantienen su tamaño.
+  const altoVista = compacto ? alto : Math.max(alto, 420);
+  const [vista, setVista] = useState({ s: 1, x: 0, y: 0 });
+  const v = useRef(vista); v.current = vista;
+  const medidas = useRef({ ancho: 0, alto: 0, altoVista: 0 }); medidas.current = { ancho, alto, altoVista };
+  const limitar = (s, x, y) => {
+    const m = medidas.current;
+    const s2 = Math.min(6, Math.max(1, s));
+    const lx = Math.max(0, (m.ancho * s2 - m.ancho) / 2) + 60, ly = Math.max(0, (m.alto * s2 - m.altoVista) / 2) + 60;
+    return { s: s2, x: Math.min(lx, Math.max(-lx, x)), y: Math.min(ly, Math.max(-ly, y)) };
+  };
+  const mover = (s, x, y) => setVista(limitar(s, x, y));
+  const dist = (e) => { const t = e.nativeEvent.touches || []; return t.length >= 2 ? Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY) : 0; };
+  const inicio = useRef(null);
+  const gesto = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponderCapture: (e) => (e.nativeEvent.touches || []).length >= 2,
+    onMoveShouldSetPanResponderCapture: (e, g) => (e.nativeEvent.touches || []).length >= 2 || Math.abs(g.dx) + Math.abs(g.dy) > 6,
+    onPanResponderGrant: (e) => { inicio.current = { ...v.current, d: dist(e) }; },
+    onPanResponderMove: (e, g) => {
+      const i = inicio.current; if (!i) return;
+      const d = dist(e);
+      if (d && !i.d) { inicio.current = { ...v.current, d, dx: g.dx, dy: g.dy }; return; }
+      const s = d && i.d ? i.s * (d / i.d) : i.s;
+      mover(s, i.x + g.dx - (i.dx || 0), i.y + g.dy - (i.dy || 0));
+    },
+    onPanResponderRelease: () => { inicio.current = null; },
+    onPanResponderTerminationRequest: () => false,
+  }), []);
+  // rueda del mouse en el computador
+  const caja = useRef(null);
+  useEffect(() => {
+    if (compacto || Platform.OS !== 'web' || !caja.current || !caja.current.addEventListener) return;
+    const el = caja.current;
+    const rueda = (ev) => { ev.preventDefault(); const c = v.current; mover(c.s * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), c.x, c.y); };
+    el.addEventListener('wheel', rueda, { passive: false });
+    return () => el.removeEventListener('wheel', rueda);
+  }, [compacto, ancho]);
+  useEffect(() => { setVista({ s: 1, x: 0, y: 0 }); }, [pisoId]);
   const [brujula, setBrujula] = useState(false);
   const rumbo = useRumbo(brujula && !compacto);
-  const W = ancho * zoom, H = alto * zoom;
-  const derecho = { transform: [{ rotate: `${rumbo}deg` }] }; // las láminas no se dan vuelta
+  const k = 1 / vista.s;
+  const derecho = { transform: [{ scale: k }, { rotate: `${rumbo}deg` }] }; // las láminas no crecen ni se dan vuelta
+  const boton = { width: 40, height: 40, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: C.negro, alignItems: 'center', justifyContent: 'center' };
 
   return (
     <View style={{ gap: 10 }}>
@@ -71,11 +108,10 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
         </ScrollView>
       ) : null}
 
-      <View onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
-        style={{ width: '100%', height: alto || 220, borderRadius: R(18), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: '#FFF3B0' }}>
-        <ScrollView horizontal scrollEnabled={zoom > 1} showsHorizontalScrollIndicator={false} nestedScrollEnabled style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
-          <ScrollView scrollEnabled={zoom > 1} showsVerticalScrollIndicator={false} nestedScrollEnabled style={{ width: ancho, height: alto || 220 }}>
-            <View style={{ width: W || ancho, height: H || 220, transform: [{ rotate: `${-rumbo}deg` }] }}>
+      <View ref={caja} onLayout={(e) => setAncho(e.nativeEvent.layout.width)} {...(compacto ? {} : gesto.panHandlers)}
+        style={{ width: '100%', height: altoVista || 220, borderRadius: R(18), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: '#FFF3B0', ...(compacto ? {} : { touchAction: 'none', cursor: 'grab' }) }}>
+        <View style={{ position: 'absolute', left: 0, top: ((altoVista || 220) - (alto || 220)) / 2, width: ancho, height: alto || 220,
+          transform: [{ translateX: vista.x }, { translateY: vista.y }, { scale: vista.s }, { rotate: `${-rumbo}deg` }] }}>
         {piso && !piso.plano_url && grises.length ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 6, bottom: 4 }}>
             <Text style={{ fontFamily: F.media, fontSize: 9, color: '#777' }}>{t('Tiendas: © OpenStreetMap', 'Shops: © OpenStreetMap')}</Text>
@@ -90,51 +126,56 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
         )}
         {alto ? grises.map((x) => (
           <Pressable key={x.osm_id} onPress={() => setTocada(tocada && tocada.osm_id === x.osm_id ? null : x)} hitSlop={8} accessibilityLabel={x.nombre}
-            style={{ position: 'absolute', left: x.plano_x * W - 4, top: x.plano_y * H - 4, flexDirection: 'row', alignItems: 'center', gap: 3, ...derecho }}>
+            style={{ position: 'absolute', left: x.plano_x * ancho - 4, top: x.plano_y * alto - 4, flexDirection: 'row', alignItems: 'center', gap: 3, ...derecho }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tocada && tocada.osm_id === x.osm_id ? C.negro : '#9A9A9A', borderWidth: 1, borderColor: '#FFFFFF' }} />
-            {conNombres ? <Text numberOfLines={1} style={{ fontFamily: F.media, fontSize: 8, color: '#666', maxWidth: 70 }}>{x.nombre}</Text> : null}
+            {conNombres || vista.s >= 2 ? <Text numberOfLines={1} style={{ fontFamily: F.media, fontSize: 8, color: '#666', maxWidth: 70 }}>{x.nombre}</Text> : null}
           </Pressable>
         )) : null}
         {tocada && alto ? (
-          <View pointerEvents="none" style={{ position: 'absolute', left: Math.min(Math.max(tocada.plano_x * W - 70, 6), W - 146), top: Math.max(tocada.plano_y * H - 40, 4), width: 140, backgroundColor: C.negro, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, zIndex: 5 }}>
+          <View pointerEvents="none" style={{ position: 'absolute', left: tocada.plano_x * ancho - 70, top: tocada.plano_y * alto - 44, width: 140, backgroundColor: C.negro, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, zIndex: 5, ...derecho }}>
             <Text numberOfLines={2} style={{ fontFamily: F.negrita, fontSize: 11, color: '#FFFFFF' }}>{tocada.nombre}</Text>
             <Text style={{ fontFamily: F.media, fontSize: 9, color: '#CCCCCC' }}>{t('Aún no está en Dropper', 'Not on Dropper yet')}</Text>
           </View>
         ) : null}
         {alto ? aca.map((l) => {
           const d = dropDe[l.id];
+          const caja_ = lam + 12, altoCaja = lam + (d ? 46 : 30);
           return (
             <Pressable key={l.id} onPress={() => (d ? alAbrir(d) : null)} accessibilityLabel={`${l.nombre}${d ? ' · drop' : ''}`}
-              style={{ position: 'absolute', left: l.plano_x * W - (lam + 6) / 2, top: l.plano_y * H - (lam + (d ? 34 : 20)), width: lam + 6, alignItems: 'center', zIndex: d ? 2 : 1, ...derecho }}>
+              style={{ position: 'absolute', left: l.plano_x * ancho - caja_ / 2, top: l.plano_y * alto - altoCaja / 2, width: caja_, alignItems: 'center', zIndex: d ? 3 : 2, ...derecho }}>
               {d ? (
-                <View style={{ backgroundColor: C.amarillo, borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1, marginBottom: 2 }}>
+                <View style={{ backgroundColor: C.amarillo, borderWidth: 1.5, borderColor: C.negro, paddingHorizontal: 5, paddingVertical: 1, marginBottom: 2 }}>
                   <Text style={{ fontFamily: F.negrita, fontSize: 10 }}>{d.tipo === 'sorpresa' ? '¿?' : (precio(d.precio) || 'DROP')}</Text>
                 </View>
               ) : null}
-              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 7, padding: 2, borderWidth: d ? 2 : 1, borderColor: d ? '#111111' : '#D9D9DF' }}>
-                <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={lam} alto={lam} borde={false} />
+              <View style={{ backgroundColor: '#FFFFFF', padding: 2, borderWidth: 2, borderColor: C.negro, shadowColor: C.negro, shadowOffset: { width: 3, height: 3 }, shadowOpacity: 1, shadowRadius: 0, elevation: 3 }}>
+                <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={lam} alto={lam} borde={false} imagen={l.logo_url} />
               </View>
-              <Text numberOfLines={1} style={{ fontFamily: F.negrita, fontSize: 8, maxWidth: lam + 10, marginTop: 1 }}>{l.nombre}</Text>
+              <Text numberOfLines={1} style={{ fontFamily: F.negrita, fontSize: 9, maxWidth: lam + 30, marginTop: 2, backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 3 }}>{l.nombre}</Text>
             </Pressable>
           );
         }) : null}
-            </View>
-          </ScrollView>
-        </ScrollView>
+        </View>
         {!compacto && alto ? (
           <View style={{ position: 'absolute', right: 8, top: 8, gap: 6 }}>
-            <Pressable onPress={() => setZoom(Math.min(4, zoom * 1.5))} accessibilityRole="button" accessibilityLabel={t('Acercar', 'Zoom in')}
-              style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => mover(vista.s * 1.5, vista.x * 1.5, vista.y * 1.5)} accessibilityRole="button" accessibilityLabel={t('Acercar', 'Zoom in')} style={boton}>
               <Text style={{ fontFamily: F.negrita, fontSize: 20 }}>+</Text>
             </Pressable>
-            <Pressable onPress={() => setZoom(Math.max(1, zoom / 1.5))} accessibilityRole="button" accessibilityLabel={t('Alejar', 'Zoom out')}
-              style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, alignItems: 'center', justifyContent: 'center', opacity: zoom > 1 ? 1 : 0.4 }}>
+            <Pressable onPress={() => mover(vista.s / 1.5, vista.x / 1.5, vista.y / 1.5)} accessibilityRole="button" accessibilityLabel={t('Alejar', 'Zoom out')} style={{ ...boton, opacity: vista.s > 1 ? 1 : 0.4 }}>
               <Text style={{ fontFamily: F.negrita, fontSize: 20 }}>−</Text>
             </Pressable>
+            <Pressable onPress={() => setVista({ s: 1, x: 0, y: 0 })} accessibilityRole="button" accessibilityLabel={t('Ver el plano completo', 'Show the whole map')} style={boton}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 16 }}>⤢</Text>
+            </Pressable>
             <Pressable onPress={async () => { if (brujula) setBrujula(false); else if (await pedirPermisoRumbo()) setBrujula(true); }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel={t('Brújula', 'Compass')}
-              style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: brujula ? C.amarillo : '#FFFFFF', borderWidth: 1, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ ...boton, backgroundColor: brujula ? C.amarillo : '#FFFFFF' }}>
               <Text style={{ fontSize: 17, transform: [{ rotate: `${-rumbo}deg` }] }}>🧭</Text>
             </Pressable>
+          </View>
+        ) : null}
+        {!compacto && alto && vista.s === 1 && !vista.x && !vista.y ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 10, bottom: 10, backgroundColor: 'rgba(17,17,17,0.8)', paddingHorizontal: 10, paddingVertical: 5 }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 11, color: '#FFFFFF' }}>{t('Arrastra y pellizca para moverte', 'Drag and pinch to explore')}</Text>
           </View>
         ) : null}
         {alVerTodo ? (
@@ -153,7 +194,7 @@ export function PlanoLugar({ lugar, drops = [], alAbrir = () => {}, compacto = f
             return (
               <Pressable key={l.id} onPress={() => (d ? alAbrir(d) : null)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.papel, borderRadius: R(14), borderWidth: 1, borderColor: C.borde, padding: 10 }}>
-                <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={40} alto={40} borde={false} />
+                <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={40} alto={40} borde={false} imagen={l.logo_url} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: F.negrita, fontSize: 15 }} numberOfLines={1}>{l.nombre}</Text>
                   <Text style={{ fontFamily: F.media, fontSize: 12, color: C.gris }} numberOfLines={1}>{l.producto_estrella ? `★ ${l.producto_estrella}` : textoCategoria(l.categoria)}</Text>
