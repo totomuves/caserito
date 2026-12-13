@@ -33,14 +33,16 @@ function estilos() {
   document.head.appendChild(st);
 }
 
-// Centra el mapa en ti; con ruta activa, te corre a la derecha (al centro de lo que no tapa el panel)
+// Centra el mapa en ti. Sin ruta quedas a 3/4 hacia abajo (se ve más de lo que tienes adelante);
+// con ruta activa, te corre a la derecha (al centro de lo que no tapa el panel)
+const ABAJO = 0.25;
 function centrarEn(m, punto, zoom, conPanel, rumbo) {
   const z = zoom || m.getZoom() || 17;
-  if (!conPanel) { m.setView(punto, z, { animate: false }); return; }
-  const visible = m.getSize().x / 1.5; // la caja del mapa mide 150% para poder girar
-  const dx = (visible * ANCHO_PANEL) / 2;
+  const tam = m.getSize(); // la caja del mapa mide 150% para poder girar
+  const dx = conPanel ? ((tam.x / 1.5) * ANCHO_PANEL) / 2 : 0;
+  const dy = conPanel ? 0 : (tam.y / 1.5) * ABAJO;
   const r = (rumbo * Math.PI) / 180;
-  const p = m.project(punto, z).subtract([dx * Math.cos(r), dx * Math.sin(r)]);
+  const p = m.project(punto, z).subtract([dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)]);
   m.setView(m.unproject(p, z), z, { animate: false });
 }
 
@@ -131,21 +133,22 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     const m = mapa.current;
     if (!m || !centro || destino) return; // con ruta, el zoom lo pone la ruta
     const tam = m.getSize();
-    const px = Math.min(tam.x, tam.y) / 1.5 - 24; // lo que se ve de la caja (mide 150% para girar)
-    const mPorPx = (2 * radio) / Math.max(px, 60);
+    // lo que se ve de la caja (mide 150% para girar); tú vas a 3/4: el radio cabe a los lados y hacia adelante
+    const px = Math.min(tam.x / 1.5 / 2, (tam.y / 1.5) * (1 - ABAJO)) - 12;
+    const mPorPx = radio / Math.max(px, 30);
     const z = Math.log2((156543.03 * Math.cos((centro.lat * Math.PI) / 180)) / mPorPx);
     const zoom = Math.max(9, Math.min(18, z));
     ultimoCentro.current = [centro.lat, centro.lng];
     // zoom in / zoom out suave hasta que se vea justo la distancia elegida
     const desde = m.getZoom() || 17;
-    if (Math.abs(desde - zoom) < 0.05) { centrarEn(m, [centro.lat, centro.lng], zoom, false, 0); return; }
+    if (Math.abs(desde - zoom) < 0.05) { centrarEn(m, [centro.lat, centro.lng], zoom, false, rumboRef.current); return; }
     const inicio = Date.now();
     const dura = Math.min(900, 250 + Math.abs(desde - zoom) * 120);
     let cuadro = 0;
     const paso = () => {
       const k = Math.min(1, (Date.now() - inicio) / dura);
       const suave = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      try { centrarEn(m, [centro.lat, centro.lng], desde + (zoom - desde) * suave, false, 0); } catch (e) { return; }
+      try { centrarEn(m, [centro.lat, centro.lng], desde + (zoom - desde) * suave, false, rumboRef.current); } catch (e) { return; }
       if (k < 1) cuadro = requestAnimationFrame(paso);
     };
     cuadro = requestAnimationFrame(paso);
@@ -193,13 +196,13 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     const m = mapa.current;
     if (!m || !centro) return;
     // El GPS tiembla unos metros aunque estés quieto: solo recentramos si te moviste de verdad (> 6 m)
-    const vista = `${destino ? 'ruta' : 'libre'}:${destino ? Math.round(rumbo / 5) : 0}`;
+    const vista = `${destino ? 'ruta' : 'libre'}:${Math.round(rumbo / 5)}`;
     const u = ultimoCentro.current;
     if (u && vista === ultimaVista.current && L.latLng(u).distanceTo([centro.lat, centro.lng]) < 6) return;
     ultimoCentro.current = [centro.lat, centro.lng];
     ultimaVista.current = vista;
     centrarEn(m, [centro.lat, centro.lng], null, !!destino, rumbo); // mantiene el zoom que elegiste con los dedos
-  }, [centro && centro.lat, centro && centro.lng, !!mapa.current, !!destino, destino ? Math.round(rumbo / 5) : 0]);
+  }, [centro && centro.lat, centro && centro.lng, !!mapa.current, !!destino, Math.round(rumbo / 5)]);
 
   useEffect(() => {
     const m = mapa.current;
@@ -232,7 +235,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
         <Text style={{ fontSize: 14, transform: [{ rotate: `${-rumbo}deg` }] }}>🧭</Text>
         {destino && !avisoBrujula ? null : <Text style={{ fontFamily: F.negrita, fontSize: 12 }}>{avisoBrujula || (brujula ? t('Brújula activa', 'Compass on') : t('Brújula', 'Compass'))}</Text>}
       </Pressable>
-      {yo ? <div className="mini-yo" style={{ position: 'absolute', left: destino ? `${50 + ANCHO_PANEL * 50}%` : '50%', top: '50%', marginLeft: -9, marginTop: -9, zIndex: 450, pointerEvents: 'none' }} /> : null}
+      {yo ? <div className="mini-yo" style={{ position: 'absolute', left: destino ? `${50 + ANCHO_PANEL * 50}%` : '50%', top: destino ? '50%' : `${50 + ABAJO * 100}%`, marginLeft: -9, marginTop: -9, zIndex: 450, pointerEvents: 'none' }} /> : null}
       {destino ? null : <View style={{ position: 'absolute', left: 10, top: 10, backgroundColor: C.papel, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: C.borde, zIndex: 500 }}>
         <Text style={{ fontFamily: F.negrita, fontSize: 12 }}>{yo ? (yo.precision > 80 ? t(`Ubicación aproximada (±${yo.precision} m)`, `Approx. location (±${yo.precision} m)`) : t(`Tú · ${textoRadio}${yo.precision ? ` · ±${yo.precision} m` : ''}`, `You · ${textoRadio}`)) : visitando ? t(`Mirando ${visitando}`, `Viewing ${visitando}`) : t('Activa tu ubicación', 'Turn on location')}</Text>
       </View>}
