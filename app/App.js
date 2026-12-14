@@ -408,7 +408,8 @@ function Caserito() {
           {!dropAbierto && (
             <View style={{ position: 'absolute', left: 12, right: 12, bottom: 14, height: 64, backgroundColor: C.papel, borderWidth: estilo === 'moderno' ? 1 : 3, borderColor: C.borde, borderRadius: R(22), overflow: 'hidden', flexDirection: 'row', zIndex: 5000, elevation: 20, shadowColor: C.sombra, shadowOffset: estilo === 'moderno' ? { width: 0, height: 6 } : { width: 5, height: 5 }, shadowOpacity: 1, shadowRadius: estilo === 'moderno' ? 14 : 0 }}>
               <Tab id="inicio" texto={t("Inicio", "Inicio")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="cuadrado" fondo={C.amarillo} />
-              <Tab id="locales" texto={t("Locales", "Places")} actual={pestana === 'mapa' ? 'locales' : pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="circulo" fondo={C.rojo} />
+              <Tab id="mapa" texto={t("Mapa", "Map")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="circulo" fondo={C.rojo} />
+              <Tab id="locales" texto={t("Locales", "Places")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="rombo" fondo={C.amarillo} />
               <Tab id="album" texto={t("Álbum", "Álbum")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="triangulo" fondo={C.azul} />
               <Tab id="tu" texto={t("Tú", "Tú")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="cuarto" fondo={C.negro} />
             </View>
@@ -432,6 +433,7 @@ const FIGURAS = {
   circulo: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z',
   triangulo: 'M12 3L21 21H3z',
   cuarto: 'M3 21A18 18 0 0 1 21 3V21z',
+  rombo: 'M12 2L22 12L12 22L2 12z',
 };
 function Tab({ id, texto, actual, setear, figura, fondo }) {
   const activa = id === actual;
