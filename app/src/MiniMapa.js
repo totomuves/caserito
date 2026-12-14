@@ -11,7 +11,7 @@ import { LaminaPin, PosterPin } from './pinesNativo';
 import { ESTILO as ESTILO_MAPA, ESTILO_MODERNO } from './Mapa';
 
 
-export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVerMapa = () => {}, t = (a) => a, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, radio = 200, textoRadio = '2 cuadras', visitando = null }) {
+export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVerMapa = () => {}, t = (a) => a, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, radio = 200, textoRadio = '2 cuadras', visitando = null, alto: altoMapa = 300 }) {
   const coords = useCoordenadas(drops);
   const locales = useLocalesMapa();
   const centro = yo || pos;
@@ -72,7 +72,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   if (!centro) return null;
   const delta = deltaDe(radio);
   return (
-    <View onLayout={(e) => { setAncho(e.nativeEvent.layout.width); setAlto(e.nativeEvent.layout.height); }} style={{ marginHorizontal: 16, marginTop: 14, height: destino ? 330 : 300, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: SKIN === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
+    <View onLayout={(e) => { setAncho(e.nativeEvent.layout.width); setAlto(e.nativeEvent.layout.height); }} style={{ marginHorizontal: 16, marginTop: 12, height: destino ? altoMapa + 30 : altoMapa, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: SKIN === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
       <MapView ref={mapa} onRegionChangeComplete={setRegion} style={{ flex: 1 }} mapPadding={{ top: destino ? 0 : Math.round(alto * 0.5), right: 0, bottom: 0, left: destino ? Math.round(ancho * ANCHO_PANEL) : 0 }} scrollEnabled={false} zoomEnabled rotateEnabled={false} pitchEnabled={false}
         showsUserLocation={!!yo} showsPointsOfInterest={false} toolbarEnabled={false} customMapStyle={SKIN === 'moderno' ? ESTILO_MODERNO : ESTILO_MAPA}
         initialRegion={{ latitude: centro.lat, longitude: centro.lng, latitudeDelta: delta, longitudeDelta: delta }}>

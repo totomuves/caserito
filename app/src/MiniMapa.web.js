@@ -46,7 +46,7 @@ function centrarEn(m, punto, zoom, conPanel, rumbo) {
   m.setView(m.unproject(p, z), z, { animate: false });
 }
 
-export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVerMapa = () => {}, t = (a) => a, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, radio = 200, textoRadio = '2 cuadras', visitando = null }) {
+export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVerMapa = () => {}, t = (a) => a, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, radio = 200, textoRadio = '2 cuadras', visitando = null, alto = 300 }) {
   const [ruta, setRuta] = useState(null);
   const vibrados = useRef(new Set());
   const encuadre = useRef(null);
@@ -156,7 +156,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   }, [radio, !!mapa.current, !!destino, !!centro]);
 
   // Con ruta el mapa crece un poco: Leaflet tiene que volver a medir
-  useEffect(() => { const id = setTimeout(() => { try { mapa.current && mapa.current.invalidateSize(); } catch (e) { /* nada */ } }, 30); return () => clearTimeout(id); }, [!!destino]);
+  useEffect(() => { const id = setTimeout(() => { try { mapa.current && mapa.current.invalidateSize(); } catch (e) { /* nada */ } }, 30); return () => clearTimeout(id); }, [!!destino, alto]);
 
   // Tú siempre al centro: el mapa se mueve contigo (2 cuadras a cada lado)
   // Ruta de "Cómo llegar" también en el mapa del inicio
@@ -228,7 +228,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   }, [drops, coords, locales, tiendas, lugares, !!mapa.current, yo && Math.round(yo.lat * 11132), yo && Math.round(yo.lng * 9300)]);
 
   return (
-    <View style={{ marginHorizontal: 16, marginTop: 14, height: destino ? 330 : 300, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: ESTILO === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
+    <View style={{ marginHorizontal: 16, marginTop: 12, height: destino ? alto + 30 : alto, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: ESTILO === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
       <div ref={caja} style={{ position: 'absolute', left: '-25%', top: '-25%', width: '150%', height: '150%', transform: `rotate(${-rumbo}deg)`, transition: 'transform .3s ease-out', '--contra': `${rumbo}deg` }} />
       <Pressable onPress={alternarBrujula} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel={t('Brújula: girar el mapa con el teléfono', 'Compass: rotate the map')}
         style={{ position: 'absolute', left: destino ? `${ANCHO_PANEL * 100 + 3}%` : 10, bottom: 10, height: 34, paddingHorizontal: 12, borderRadius: 16, backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 1, borderColor: C.borde, flexDirection: 'row', alignItems: 'center', gap: 6, zIndex: 500 }}>

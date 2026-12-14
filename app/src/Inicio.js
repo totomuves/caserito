@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { supabase } from './supabase';
 import { C, F, letrista, CATEGORIAS, textoCategoria, tieneCategoria, precio, cuadras, R, ESTILO, sobrio, fondoBanner, tintaBanner, acentoBanner, bannerClaro } from './tema';
 import { Ola, Brillo, Pildora, EtiquetaPrecio, Boton, FondoBauhaus, PuntosPop, GloboPop, Estallido, ONOMATOPEYAS, Seguro, Tintineo } from './componentes';
@@ -31,6 +31,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const nombreBarrio = (b && b.nombre) || 'Barrio Italia';
   const lugar = b ? (barrioActual.dentro ? `${b.nombre} · ${b.comuna}` : b.nombre) : 'Barrio Italia';
   const [filtro, setFiltro] = useState('todo');
+  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const { height: altoPantalla } = useWindowDimensions();
   const [gustos, setGustos] = useState([]);
   const [i, setI] = useState(0);
   const [refrescando, setRefrescando] = useState(false);
@@ -119,6 +121,25 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     return paradas.length >= 2 ? paradas : null;
   })();
   const minutosQuedan = (d) => Math.round((new Date(d.termina_at).getTime() - Date.now()) / 60000);
+
+  // "Para ti, ahora": primero lo que sigues y lo que te gusta, después lo que se acaba y lo más cerca
+  const paraTi = visibles.filter((d) => !d.lejos_marca).map((d) => {
+    const min = minutosQuedan(d);
+    const sigo = !!(seguidos && seguidos.has(d.local_id));
+    const gusta = activos.some((c) => tieneCategoria(d, c));
+    let puntos = -metrosA(d) / 100;
+    if (sigo) puntos += 4;
+    if (gusta) puntos += 3;
+    if (min <= 60) puntos += 2;
+    if (d.quedan > 0 && d.quedan <= 3) puntos += 1.5;
+    const cat = (tur ? categoriaTur(d.categoria, lang) || textoCategoria(d.categoria) : textoCategoria(d.categoria)).toLowerCase();
+    const porque = sigo ? t('♥ Sigues este local', '♥ You follow it')
+      : gusta ? t(`Te tinca: ${cat}`, `You like ${cat}`)
+      : min <= 60 ? t(`⚡ Se acaba en ${Math.max(1, min)} min`, `⚡ Ends in ${Math.max(1, min)} min`)
+      : d.quedan > 0 && d.quedan <= 3 ? t(`Quedan solo ${d.quedan}`, `Only ${d.quedan} left`)
+      : cuad(d.cuadras);
+    return { d, puntos, porque };
+  }).sort((a, b) => b.puntos - a.puntos);
 
   async function alternar(g) {
     setGustos(gustos.map((x) => (x.id === g.id ? { ...x, activo: !x.activo } : x)));
@@ -400,8 +421,58 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     </>
   );
 
+  const conHoja = moderno && !enLugar && !destino && paraTi.length > 0;
+  const top = paraTi[0];
+  const hoja = conHoja ? (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 86, zIndex: 4000 }}>
+      <View style={{ borderRadius: R(22), overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, shadowColor: '#111111', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 12 }}>
+        {hojaAbierta ? (
+          <View style={{ maxHeight: Math.round(altoPantalla * 0.55) }}>
+            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 20, letterSpacing: -0.5 }}>{t('Para ti, ahora', 'For you, now')}</Text>
+              <Text style={{ fontFamily: F.media, fontSize: 12, color: C.gris }}>{t('Primero lo que sigues y lo que te tinca, después lo que se acaba.', 'What you follow and like first, then what ends soon.')}</Text>
+            </View>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
+              {paraTi.map(({ d, porque }) => (
+                <Pressable key={d.drop_id} onPress={() => { setHojaAbierta(false); alAbrir(d); }} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 16, backgroundColor: C.crema }}>
+                  <View style={{ width: 58, height: 58, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
+                    <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={58} alto={58} borde={false} imagen={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url} />
+                  </View>
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text style={{ fontFamily: F.negrita, fontSize: 11, letterSpacing: 0.6, color: C.rojoTexto, textTransform: 'uppercase' }} numberOfLines={1}>{porque}</Text>
+                    <Text style={{ fontFamily: F.negrita, fontSize: 16, letterSpacing: -0.3 }} numberOfLines={1}>{d.local_nombre}</Text>
+                    <Text style={{ fontFamily: F.media, fontSize: 13, color: '#444444' }} numberOfLines={1}>{d.frase || d.titulo}</Text>
+                  </View>
+                  <View style={{ backgroundColor: C.amarillo, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+                    <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>{d.tipo === 'sorpresa' ? '¿?' : precio(d.precio) || 'DROP'}</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+        <Pressable onPress={() => setHojaAbierta(!hojaAbierta)} accessibilityRole="button" accessibilityState={{ expanded: hojaAbierta }}
+          accessibilityLabel={t(`${paraTi.length} drops cerca. Toca para ${hojaAbierta ? 'cerrar' : 'verlos'}.`, `${paraTi.length} drops nearby`)}
+          style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: C.rojo }}>
+          <Text style={{ fontSize: 18 }}>⚡</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 15, color: '#FFFFFF' }}>
+              {lejos ? t(`${paraTi.length} drops, los más cercanos`, `${paraTi.length} closest drops`) : t(`${paraTi.length} ${paraTi.length === 1 ? 'drop' : 'drops'} cerca de ti`, `${paraTi.length} drops near you`)}
+            </Text>
+            {!hojaAbierta && top ? <Text style={{ fontFamily: F.media, fontSize: 12, color: '#FFFFFF' }} numberOfLines={1}>{top.d.local_nombre} · {top.porque}</Text> : null}
+          </View>
+          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" accessibilityElementsHidden importantForAccessibility="no">
+            <Path d={hojaAbierta ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} />
+          </Svg>
+        </Pressable>
+      </View>
+    </View>
+  ) : null;
+
   return (
-    <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 110 }}
+    <View style={{ flex: 1 }}>
+    <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: conHoja ? 180 : 110 }}
       refreshControl={<RefreshControl refreshing={refrescando} onRefresh={async () => { setRefrescando(true); await alRefrescar(); setRefrescando(false); }} />}>
       {moderno ? cabeceraModerna : (
         <>
@@ -470,11 +541,11 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
 
       {moderno ? (
         <>
-          {enLugar ? bloqueLugar : <Seguro><MiniMapa pos={visita ? { lat: visita.lat, lng: visita.lng } : pos} yo={!visita && pos && !pos.aprox ? pos : null} visitando={visita ? (b ? b.nombre : t('otro barrio', 'another area')) : null} drops={drops.filter((d) => !d.lejos_marca)} alAbrir={alAbrir} alVerMapa={alVerMapa} t={t} lugares={lugares} alAbrirLugar={alAbrirLugar} destino={destino} alCerrarRuta={alCerrarRuta} radio={visita ? 200 : radio} textoRadio={visita ? '2 cuadras' : textoRadio} /></Seguro>}
-          {filaLugares}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 16 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 14 }}>
             {CATEGORIAS.map((c) => <Pildora key={c.id} texto={tur ? categoriaTur(c.id, lang) || c.texto : c.texto} categoria={c.id} activa={filtro === c.id} onPress={() => setFiltro(c.id)} />)}
           </ScrollView>
+          {enLugar ? bloqueLugar : <Seguro><MiniMapa alto={Math.max(300, Math.round(altoPantalla * 0.56))} pos={visita ? { lat: visita.lat, lng: visita.lng } : pos} yo={!visita && pos && !pos.aprox ? pos : null} visitando={visita ? (b ? b.nombre : t('otro barrio', 'another area')) : null} drops={drops.filter((d) => !d.lejos_marca && (filtro === 'todo' || tieneCategoria(d, filtro)))} alAbrir={alAbrir} alVerMapa={alVerMapa} t={t} lugares={lugares} alAbrirLugar={alAbrirLugar} destino={destino} alCerrarRuta={alCerrarRuta} radio={visita ? 200 : radio} textoRadio={visita ? '2 cuadras' : textoRadio} /></Seguro>}
+          {filaLugares}
           {dropsModernos}
           {bloqueFrase}
           {bloqueBarrios}
@@ -511,5 +582,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         </View>
       </View>
     </ScrollView>
+    {hoja}
+    </View>
   );
 }
