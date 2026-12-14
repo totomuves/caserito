@@ -751,7 +751,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   );
   const enHero = new Set(heroLista.map((d) => d.drop_id));
   const filaParaTiSimple = paraTi.filter((x) => !enHero.has(x.d.drop_id)).map((x) => x.d).slice(0, 10);
-  const filaCercaSimple = visibles.slice(0, 10);
+  // A pasos de ti: solo lo que está a 4 cuadras o menos (si no hay nada cerca, lo más cercano que haya)
+  const filaCercaSimple = (lejos ? visibles : visibles.filter((d) => metrosA(d) <= 400)).slice(0, 10);
   // Más sugerencias: para el momento, de los locales que sigues, por tipo de comida que te gusta y por categoría
   const usados = new Set([...enHero]);
   const sinRepetir = (lista, max = 10) => { const l = lista.filter((d) => !usados.has(d.drop_id)).slice(0, max); l.forEach((d) => usados.add(d.drop_id)); return l; };
