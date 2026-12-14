@@ -147,7 +147,7 @@ export default function Album({ usuario, alIrAlMapa, barrios = [], barrioInicial
     return <AlbumModerno {...{ barrio, barrios, barrioSel, setBarrioSel, locales, mias, rep, sel, setSel, tengo, total, arte, msgArte, pedirArte, detalle, t }} chile={Object.keys(mias).length} />;
   }
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
       <View style={{ backgroundColor: sobrio() ? C.amarillo : C.azul, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 12 }}>
         <FondoBauhaus variante="album" />
         <Text style={{ fontFamily: F.negrita, fontSize: 11, letterSpacing: 2, color: sobrio() ? C.negro : C.amarillo, textTransform: 'uppercase' }}>{t('Álbum de Chile · ', 'Álbum de Chile · ')}{ide.edicion}</Text>
@@ -421,7 +421,7 @@ function AlbumModerno({ barrio, barrios, barrioSel, setBarrioSel, locales, mias,
   const sombra = { shadowColor: '#000000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 };
   const premioSimple = arte && !arte.codigo && !arte.canjeado_at && !arte.ganado && arte.tengo < arte.necesarias;
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 110 }} style={{ backgroundColor: '#F4F4F4' }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }} style={{ backgroundColor: '#F4F4F4' }}>
       <View style={{ backgroundColor: C.azul, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ fontFamily: F.negrita, fontSize: 11, letterSpacing: 1.5, color: C.amarillo }}>{t('TU ÁLBUM', 'YOUR ALBUM')}</Text>

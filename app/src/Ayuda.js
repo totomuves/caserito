@@ -52,7 +52,7 @@ export default function Ayuda({ alCerrar }) {
   const pasos = tur ? PASOS_TUR : PASOS;
   const dudas = tur ? DUDAS_TUR : DUDAS;
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
       <View style={{ backgroundColor: C.amarillo, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable onPress={alCerrar} accessibilityRole="button" accessibilityLabel={t('Volver', "Volver · Back")}
           style={{ width: 44, height: 44, borderRadius: R(16), borderWidth: 2.5, borderColor: C.borde, backgroundColor: C.papel, alignItems: 'center', justifyContent: 'center' }}>

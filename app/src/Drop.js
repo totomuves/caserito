@@ -60,7 +60,7 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
   const { tur, lang, t, cuad } = useIdioma();
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
       <View style={{ backgroundColor: sobrio() ? C.amarillo : C.rojo, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <FondoBauhaus variante="drop" />
         <Pressable onPress={alCerrar} accessibilityRole="button" accessibilityLabel={t("Volver", "Volver · Back")}

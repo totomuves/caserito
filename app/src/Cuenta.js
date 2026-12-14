@@ -31,7 +31,7 @@ export default function Cuenta({ usuario, alAyuda }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 120, gap: 14 }} keyboardShouldPersistTaps="handled">
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120, gap: 14 }} keyboardShouldPersistTaps="handled">
       <View style={{ backgroundColor: C.amarillo, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 }}>
         <Text style={{ ...letrista, fontSize: 30 }}>{apodoGuardado ? apodoGuardado.toUpperCase() : t('TÚ', "TÚ · YOU")}</Text>
         <Text style={{ fontFamily: F.negrita, fontSize: 14 }}>

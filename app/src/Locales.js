@@ -65,7 +65,7 @@ export default function Locales({ usuario, pos, drops = [], barrios = [], lugare
   }
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
       <View style={{ backgroundColor: C.amarillo, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 16, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, gap: 10 }}>
         <Text style={{ fontFamily: F.negrita, fontSize: 26, letterSpacing: -0.8 }}>{t('Locales', 'Places')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
@@ -185,7 +185,7 @@ function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, a
   }
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
       <View style={{ height: 170, backgroundColor: C.amarillo, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
         <Pressable onPress={alVolver} accessibilityRole="button" accessibilityLabel={t('Volver', 'Back')}
           style={{ position: 'absolute', left: 14, top: 14, width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>

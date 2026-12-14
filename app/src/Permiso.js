@@ -21,7 +21,7 @@ export default function Permiso({ t = (a) => a, alListo }) {
     </View>
   );
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: '#FFD100' }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: 40, paddingBottom: 32, gap: 20 }}>
+    <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1, backgroundColor: '#FFD100' }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: 40, paddingBottom: 32, gap: 20 }}>
       <View style={{ alignSelf: 'center', borderWidth: 4, borderColor: '#111111', backgroundColor: '#F9F2E5', shadowColor: '#111111', shadowOffset: { width: 6, height: 6 }, shadowOpacity: 1, shadowRadius: 0, elevation: 6, marginTop: 10 }}>
         <SvgXml xml={ICONO} width={150} height={150} />
       </View>

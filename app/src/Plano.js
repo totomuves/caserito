@@ -272,7 +272,7 @@ export default function Plano({ lugar, drops, alAbrir, alCerrar }) {
   const { t } = useIdioma();
   const n = Number(lugar.locales || 0);
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
       <View style={{ backgroundColor: C.amarillo, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable onPress={alCerrar} accessibilityRole="button" accessibilityLabel={t('Volver', 'Back')}
           style={{ width: 44, height: 44, borderRadius: R(16), backgroundColor: C.papel, borderWidth: 2, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>

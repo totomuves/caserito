@@ -690,7 +690,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
 
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: moderno && !destino && paseo ? 170 : 110 }}
+    <ScrollView showsVerticalScrollIndicator={false} ref={scroll} contentContainerStyle={{ paddingBottom: moderno && !destino && paseo ? 170 : 110 }}
       refreshControl={<RefreshControl refreshing={refrescando} onRefresh={async () => { setRefrescando(true); await alRefrescar(); setRefrescando(false); }} />}>
       {moderno ? cabeceraModerna : (
         <>

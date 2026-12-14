@@ -79,7 +79,7 @@ export default function Portada({ drops, nombreBarrio, barrios, visita, alVisita
   const refrescar = async () => { setRefrescando(true); await alRefrescar(); setRefrescando(false); };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: PAPEL }} contentContainerStyle={{ paddingBottom: 120 }}
+    <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1, backgroundColor: PAPEL }} contentContainerStyle={{ paddingBottom: 120 }}
       refreshControl={<RefreshControl refreshing={refrescando} onRefresh={refrescar} />}>
       {/* Cabecera */}
       <View style={{ flexDirection: 'row', marginTop: 10, marginHorizontal: 10, borderWidth: 2, borderColor: C.borde }}>
