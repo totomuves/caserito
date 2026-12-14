@@ -73,7 +73,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   const delta = deltaDe(radio);
   return (
     <View onLayout={(e) => { setAncho(e.nativeEvent.layout.width); setAlto(e.nativeEvent.layout.height); }} style={{ marginHorizontal: 16, marginTop: 12, height: destino ? altoMapa + 30 : altoMapa, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: SKIN === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
-      <MapView ref={mapa} onRegionChangeComplete={setRegion} style={{ flex: 1 }} mapPadding={{ top: destino ? 0 : Math.round(alto * 0.5), right: 0, bottom: 0, left: destino ? Math.round(ancho * ANCHO_PANEL) : 0 }} scrollEnabled={false} zoomEnabled rotateEnabled={false} pitchEnabled={false}
+      <MapView ref={mapa} onRegionChangeComplete={setRegion} style={{ flex: 1 }} mapPadding={{ top: Math.round(alto * 0.5), right: 0, bottom: 0, left: destino ? Math.round(ancho * ANCHO_PANEL) : 0 }} scrollEnabled={false} zoomEnabled rotateEnabled={false} pitchEnabled={false}
         showsUserLocation={!!yo} showsPointsOfInterest={false} toolbarEnabled={false} customMapStyle={SKIN === 'moderno' ? ESTILO_MODERNO : ESTILO_MAPA}
         initialRegion={{ latitude: centro.lat, longitude: centro.lng, latitudeDelta: delta, longitudeDelta: delta }}>
         {!destino ? <Circle center={{ latitude: centro.lat, longitude: centro.lng }} radius={radio} strokeColor="rgba(29,78,216,0.5)" strokeWidth={1.5} fillColor="rgba(29,78,216,0.05)" lineDashPattern={[6, 6]} /> : null}

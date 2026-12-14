@@ -98,8 +98,9 @@ function escapar(t) {
 function conYoAbajo(m, ll, z, rumbo, tapado) {
   const tam = m.getSize();
   const alto = tam.y / 1.5;
-  const visible = Math.max(alto - tapado, alto * 0.5);
-  const dy = visible * 0.75 - alto / 2;
+  // 3/4 hacia abajo, pero siempre un poco arriba de la hoja de abajo para que no la tape
+  const objetivo = Math.max(alto / 2, Math.min(alto * 0.75, alto - tapado - 50));
+  const dy = objetivo - alto / 2;
   const r = ((rumbo || 0) * Math.PI) / 180;
   const p = m.project(ll, z).subtract([-dy * Math.sin(r), dy * Math.cos(r)]);
   return m.unproject(p, z);
@@ -168,8 +169,9 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
     const soltarCalles = ESTILO === 'moderno' ? conectarCalles(L, m) : null;
     m.on('dragstart', () => { seguir.current = false; setSiguiendo(false); });
     mapa.current = m;
+    { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], 16), 16, { animate: false }); }
     if (brujula) { m.dragging.disable(); if (yo) m.setView(aMi(m, [yo.lat, yo.lng], 17), 17, { animate: false }); } // brújula encendida desde el inicio: modo caminar
-    setTimeout(() => m.invalidateSize(), 50);
+    setTimeout(() => { m.invalidateSize(); if (seguir.current) { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], m.getZoom()), m.getZoom(), { animate: false }); } }, 60);
     return () => { if (soltarCalles) soltarCalles(); m.remove(); mapa.current = null; marcaYo.current = null; };
   }, []);
 

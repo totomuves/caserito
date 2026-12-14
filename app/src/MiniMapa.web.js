@@ -40,7 +40,7 @@ function centrarEn(m, punto, zoom, conPanel, rumbo) {
   const z = zoom || m.getZoom() || 17;
   const tam = m.getSize(); // la caja del mapa mide 150% para poder girar
   const dx = conPanel ? ((tam.x / 1.5) * ANCHO_PANEL) / 2 : 0;
-  const dy = conPanel ? 0 : (tam.y / 1.5) * ABAJO;
+  const dy = (tam.y / 1.5) * ABAJO; // también con ruta: tú abajo, la ruta hacia adelante
   const r = (rumbo * Math.PI) / 180;
   const p = m.project(punto, z).subtract([dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)]);
   m.setView(m.unproject(p, z), z, { animate: false });
@@ -235,7 +235,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
         <Text style={{ fontSize: 14, transform: [{ rotate: `${-rumbo}deg` }] }}>🧭</Text>
         {destino && !avisoBrujula ? null : <Text style={{ fontFamily: F.negrita, fontSize: 12 }}>{avisoBrujula || (brujula ? t('Brújula activa', 'Compass on') : t('Brújula', 'Compass'))}</Text>}
       </Pressable>
-      {yo ? <div className="mini-yo" style={{ position: 'absolute', left: destino ? `${50 + ANCHO_PANEL * 50}%` : '50%', top: destino ? '50%' : `${50 + ABAJO * 100}%`, marginLeft: -9, marginTop: -9, zIndex: 450, pointerEvents: 'none' }} /> : null}
+      {yo ? <div className="mini-yo" style={{ position: 'absolute', left: destino ? `${50 + ANCHO_PANEL * 50}%` : '50%', top: `${50 + ABAJO * 100}%`, marginLeft: -9, marginTop: -9, zIndex: 450, pointerEvents: 'none' }} /> : null}
       {destino ? null : <View style={{ position: 'absolute', left: 10, top: 10, backgroundColor: C.papel, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: C.borde, zIndex: 500 }}>
         <Text style={{ fontFamily: F.negrita, fontSize: 12 }}>{yo ? (yo.precision > 80 ? t(`Ubicación aproximada (±${yo.precision} m)`, `Approx. location (±${yo.precision} m)`) : t(`Tú · ${textoRadio}${yo.precision ? ` · ±${yo.precision} m` : ''}`, `You · ${textoRadio}`)) : visitando ? t(`Mirando ${visitando}`, `Viewing ${visitando}`) : t('Activa tu ubicación', 'Turn on location')}</Text>
       </View>}
