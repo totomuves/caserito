@@ -93,12 +93,30 @@ function escapar(t) {
   return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Tu punto va a 3/4 hacia abajo de lo que se ve (sin contar la hoja de abajo), para ver bien lo que viene.
+// La caja del mapa mide 150% para poder girar con la brújula.
+function conYoAbajo(m, ll, z, rumbo, tapado) {
+  const tam = m.getSize();
+  const alto = tam.y / 1.5;
+  const visible = Math.max(alto - tapado, alto * 0.5);
+  const dy = visible * 0.75 - alto / 2;
+  const r = ((rumbo || 0) * Math.PI) / 180;
+  const p = m.project(ll, z).subtract([-dy * Math.sin(r), dy * Math.cos(r)]);
+  return m.unproject(p, z);
+}
+
 export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null }) {
   const capaRuta = useRef(null);
   const seguir = useRef(true);
   // Brújula: el mapa gira con el teléfono (modo caminar: te sigue y no se arrastra)
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
   const rumbo = useRumbo(brujula);
+  const rumboRef = useRef(0);
+  rumboRef.current = brujula ? rumbo : 0;
+  const tapado = destino ? 90 : 320; // la hoja de abajo (o la barra de pestañas con ruta)
+  const tapadoRef = useRef(tapado);
+  tapadoRef.current = tapado;
+  const aMi = (m, ll, z) => conYoAbajo(m, ll, z, rumboRef.current, tapadoRef.current);
   // las láminas y pósters giran al revés para quedar derechos
   useEffect(() => { if (caja.current && caja.current.style) caja.current.style.setProperty('--contra', `${rumbo}deg`); }, [rumbo]);
   const [siguiendo, setSiguiendo] = useState(true);
@@ -150,7 +168,7 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
     const soltarCalles = ESTILO === 'moderno' ? conectarCalles(L, m) : null;
     m.on('dragstart', () => { seguir.current = false; setSiguiendo(false); });
     mapa.current = m;
-    if (brujula) { m.dragging.disable(); if (yo) m.setView([yo.lat, yo.lng], 17, { animate: false }); } // brújula encendida desde el inicio: modo caminar
+    if (brujula) { m.dragging.disable(); if (yo) m.setView(aMi(m, [yo.lat, yo.lng], 17), 17, { animate: false }); } // brújula encendida desde el inicio: modo caminar
     setTimeout(() => m.invalidateSize(), 50);
     return () => { if (soltarCalles) soltarCalles(); m.remove(); mapa.current = null; marcaYo.current = null; };
   }, []);
@@ -173,12 +191,20 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
       marcaYo.current.eachLayer((c) => { c.setLatLng([yo.lat, yo.lng]); if (c.setRadius && c instanceof L.Circle && !(c instanceof L.CircleMarker && !(c instanceof L.Circle))) c.setRadius(Math.max(yo.precision || 15, 8)); });
     }
     // Modo seguir: mientras caminas, el mapa te acompaña (se apaga si mueves el mapa con el dedo)
-    if (seguir.current) m.panTo([yo.lat, yo.lng], { animate: true, duration: 0.5 });
+    if (seguir.current) m.panTo(aMi(m, [yo.lat, yo.lng], m.getZoom()), { animate: true, duration: 0.5 });
   }, [yo && yo.lat, yo && yo.lng, !!mapa.current]);
+
+  // Con la brújula, al girar tu punto se queda a 3/4 hacia abajo
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !brujula || !seguir.current) return;
+    const a = yo || pos;
+    m.setView(aMi(m, [a.lat, a.lng], m.getZoom()), m.getZoom(), { animate: false });
+  }, [brujula, Math.round(rumbo / 5)]);
 
   // Si el centro cambia (llegó tu ubicación, elegiste barrio), el mapa se mueve
   useEffect(() => {
-    if (mapa.current && !vista && (seguir.current || !yo)) mapa.current.setView([pos.lat, pos.lng], mapa.current.getZoom());
+    if (mapa.current && !vista && (seguir.current || !yo)) mapa.current.setView(aMi(mapa.current, [pos.lat, pos.lng], mapa.current.getZoom()), mapa.current.getZoom());
   }, [pos.lat, pos.lng]);
 
   // Ir a un barrio (o volver a "Aquí", a tu ubicación real)
@@ -187,7 +213,7 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
     setVista(b);
     setSel(null);
     const aqui = yo || pos;
-    if (mapa.current) mapa.current.flyTo(b ? [b.lat, b.lng] : [aqui.lat, aqui.lng], b ? 15 : 16, { duration: 0.8 });
+    if (mapa.current) mapa.current.flyTo(b ? [b.lat, b.lng] : aMi(mapa.current, [aqui.lat, aqui.lng], 16), b ? 15 : 16, { duration: 0.8 });
   }
 
   // Límites de los barrios (línea azul punteada y el nombre al medio)
@@ -283,7 +309,7 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
           if (brujula) { setBrujula(false); guardarBrujula(false); if (m) m.dragging.enable(); return; }
           if (!(await pedirPermisoRumbo())) return;
           setBrujula(true); guardarBrujula(true); seguir.current = true; setSiguiendo(true);
-          if (m) { m.dragging.disable(); const a = yo || pos; m.setView([a.lat, a.lng], Math.max(m.getZoom(), 17), { animate: false }); }
+          if (m) { m.dragging.disable(); const a = yo || pos; const z = Math.max(m.getZoom(), 17); m.setView(aMi(m, [a.lat, a.lng], z), z, { animate: false }); }
         }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula: girar el mapa con el teléfono"
         style={{ position: 'absolute', right: 12, bottom: 386, zIndex: 950, width: 46, height: 46, borderRadius: R(14), backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 3, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontSize: 20, transform: [{ rotate: `${-rumbo}deg` }] }}>🧭</Text>
