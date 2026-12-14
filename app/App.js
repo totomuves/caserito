@@ -215,6 +215,27 @@ function Caserito() {
     const t = setInterval(traer, 60000);
     return () => { vivo = false; clearInterval(t); };
   }, [usuario, posBusqueda && Math.round(posBusqueda.lat * 100), posBusqueda && Math.round(posBusqueda.lng * 100)]);
+  // Grupales por ronda: mientras estás en una ronda abierta, la app avisa cada 30 s si sigues en el local
+  const ultimoAviso = useRef(0);
+  const posRef = useRef(null);
+  posRef.current = pos;
+  useEffect(() => {
+    if (!usuario) return undefined;
+    let espera = 30000;
+    const avisar = async () => {
+      const p = posRef.current;
+      if (!p || p.aprox) return;
+      if (Date.now() - ultimoAviso.current < espera - 1000) return;
+      ultimoAviso.current = Date.now();
+      try {
+        const { data } = await supabase.rpc('estoy_aqui', { p_lat: p.lat, p_lng: p.lng });
+        espera = data > 0 ? 30000 : 120000; // sin ronda abierta, se revisa cada 2 min
+      } catch (e) { /* sin red */ }
+    };
+    avisar();
+    const id = setInterval(avisar, 10000);
+    return () => clearInterval(id);
+  }, [usuario && usuario.id]);
   // En la puerta: a 30 m o menos de un local con drop, el teléfono vibra (una vez por drop), estés en la pestaña que estés
   const coordsPuerta = useCoordenadas(drops);
   const vibrados = useRef(new Set());

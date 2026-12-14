@@ -13,6 +13,7 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
   const [mio, setMio] = useState(undefined);
   const [estado, setEstado] = useState(null);
   const [niveles, setNiveles] = useState([]);
+  const [ronda, setRonda] = useState(null); // grupales: estado de mi ronda en el local
   const [error, setError] = useState('');
   const [ahora, setAhora] = useState(Date.now());
   const [nota, setNota] = useState(null);
@@ -31,8 +32,18 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
       .then(({ data }) => data && setDestino({ ...leerPunto(data.ubicacion), direccion: data.direccion, logo: data.logo_url }));
     supabase.from('calificaciones').select('promedio, cantidad').eq('local_id', drop.local_id).maybeSingle()
       .then(({ data }) => setNota(data || null));
-    const leer = () => supabase.rpc('estado_drop', { p_drop: drop.drop_id })
-      .then(({ data }) => data && setEstado(Array.isArray(data) ? data[0] : data));
+    const leer = () => {
+      supabase.rpc('estado_drop', { p_drop: drop.drop_id })
+        .then(({ data }) => data && setEstado(Array.isArray(data) ? data[0] : data));
+      if (drop.tipo === 'grupal') {
+        // el cajero puede haberme escaneado recién (al llegar o al pagar)
+        supabase.from('participaciones').select('codigo, canjeado_at')
+          .eq('drop_id', drop.drop_id).eq('usuario_id', usuario.id).maybeSingle()
+          .then(({ data }) => { if (data) setMio(data); });
+        supabase.rpc('mi_ronda', { p_drop: drop.drop_id })
+          .then(({ data, error }) => { if (!error && data) setRonda(Array.isArray(data) ? data[0] : data); }, () => {});
+      }
+    };
     leer();
     const t1 = setInterval(leer, 10000);
     const t2 = setInterval(() => setAhora(Date.now()), 1000);
@@ -127,13 +138,16 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
               {niveles.map((n) => <Text key={n.umbral} style={{ fontFamily: F.negrita, fontSize: 12, color: C.gris }}>{n.umbral} · {n.beneficio}</Text>)}
             </View>
             <Text style={{ fontFamily: F.media, fontSize: 14 }}>
-              <Text style={{ fontFamily: F.negrita }}>{canjeados} {t('canjeados.', "canjeados.")}</Text> {nivel ? `${t('Ahora', "Ahora")}: ${nivel}.` : t('Todavía sin descuento.', "Sin descuento yet.")}{estado && estado.siguiente_umbral ? t(` Faltan ${estado.siguiente_umbral - canjeados} para el siguiente nivel.`, ` ${estado.siguiente_umbral - canjeados} más to unlock el siguiente nivel. ¡Invita a tus amigos!`) : ''}
+              {t(`Cuenta solo quien está en el local. Te escanean el código al llegar y entras a una ronda de ${drop.ronda_min || 30} min: si se juntan ${niveles.length ? niveles[0].umbral : 'los necesarios'} en el local, todos los presentes ganan el descuento. Al pagar te vuelven a escanear.`,
+                 `Only people at the place count. Your code is scanned when you arrive; if enough people gather in time, everyone there gets the discount.`)}
             </Text>
           </View>
         )}
 
         {mio === undefined ? null : !mio ? (
           <Boton texto={t("Me sumo", "Me sumo · Join")} grande fondo={C.amarillo} color={C.negro} onPress={sumarme} style={{ marginTop: 6 }} />
+        ) : mio.canjeado_at && drop.tipo === 'grupal' && ronda && !String(ronda.estado).startsWith('pagado') ? (
+          <TarjetaRonda ronda={ronda} codigo={mio.codigo} t={t} />
         ) : mio.canjeado_at ? (
           <View style={{ backgroundColor: C.azul, borderRadius: R(16), padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             {/* La lámina que se gana es la del LOCAL (la misma del álbum), nunca la foto del drop */}
@@ -230,4 +244,39 @@ export function caminar({ lat, lng }) {
   const web = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
   const nativo = Platform.OS === 'ios' ? `http://maps.apple.com/?daddr=${lat},${lng}&dirflg=w` : web;
   Linking.openURL(nativo).catch(() => Linking.openURL(web));
+}
+
+// Grupales: mi ronda en el local (cuántos hay, si gané, y el código para pagar)
+function TarjetaRonda({ ronda, codigo, t }) {
+  const min = ronda.termina_at ? Math.max(1, Math.ceil((new Date(ronda.termina_at).getTime() - Date.now()) / 60000)) : 0;
+  const faltan = Math.max(0, (ronda.necesarios || 0) - (ronda.presentes || 0));
+  const e = ronda.estado;
+  const estilo = e === 'gane' ? { bg: C.amarillo, tinta: C.negro } : e === 'en_curso' && ronda.cerca ? { bg: C.azul, tinta: '#FFFFFF' } : { bg: C.rojo, tinta: '#FFFFFF' };
+  const titulo = e === 'gane' ? t(`¡RONDA COMPLETA! ${ronda.beneficio || ''}`, `GROUP COMPLETE! ${ronda.beneficio || ''}`)
+    : e === 'en_curso' && ronda.cerca ? t(`${ronda.presentes} de ${ronda.necesarios} en el local`, `${ronda.presentes} of ${ronda.necesarios} here`)
+    : e === 'en_curso' ? t('Saliste de la ronda', 'You left the group')
+    : e === 'me_fui' ? t('Te fuiste antes de que se completara', 'You left before it completed')
+    : t('La ronda no se completó a tiempo', 'The group didn’t complete in time');
+  const detalle = e === 'gane' ? t('Muestra este código al pagar: te cobran con descuento.', 'Show this code when paying.')
+    : e === 'en_curso' && ronda.cerca ? t(`Faltan ${faltan} · quedan ${min} min. ¡Invita a alguien a venir!`, `${faltan} more · ${min} min left`)
+    : e === 'en_curso' ? t('Vuelve a menos de 50 m del local para seguir contando.', 'Come back within 50 m.')
+    : t('Al pagar, muestra el código: se cobra precio normal.', 'Show the code when paying: regular price.');
+  return (
+    <View style={{ backgroundColor: estilo.bg, borderRadius: R(18), padding: 14, gap: 8, alignItems: 'center' }}>
+      <Text style={{ fontFamily: F.negrita, fontSize: 20, color: estilo.tinta, textAlign: 'center' }}>{titulo}</Text>
+      <Text style={{ fontFamily: F.media, fontSize: 14, color: estilo.tinta, textAlign: 'center' }}>{detalle}</Text>
+      {e === 'en_curso' && ronda.necesarios ? (
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {Array.from({ length: ronda.necesarios }).map((_, k) => (
+            <View key={k} style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: estilo.tinta, backgroundColor: k < ronda.presentes ? estilo.tinta : 'transparent' }} />
+          ))}
+        </View>
+      ) : null}
+      <View style={{ backgroundColor: '#FFFFFF', padding: 10, borderRadius: R(14) }}>
+        <QRCode value={codigo} size={170} />
+      </View>
+      <Text style={{ ...letrista, fontSize: 24, letterSpacing: 4, color: estilo.tinta }}>{codigo.slice(0, 4)} {codigo.slice(4)}</Text>
+      <Text style={{ fontFamily: F.negrita, fontSize: 12, color: estilo.tinta }}>{new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</Text>
+    </View>
+  );
 }

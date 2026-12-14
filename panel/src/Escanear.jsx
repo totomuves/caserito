@@ -65,9 +65,9 @@ export default function Escanear() {
     } else {
       const fila = Array.isArray(data) ? data[0] : data;
       const extra = fila && (fila.tipo === 'repetidas' || fila.tipo === 'arte') ? { data: null }
-        : await supabase.from('participaciones').select('drops(precio, cupo)').eq('codigo', limpio).maybeSingle();
+        : await supabase.from('participaciones').select('drops(precio, precio_normal, cupo)').eq('codigo', limpio).maybeSingle();
       const drop = extra.data && extra.data.drops;
-      setResultado({ ...fila, precio: drop ? drop.precio : null, cupo: drop ? drop.cupo : null });
+      setResultado({ ...fila, precio: drop ? drop.precio : null, precio_normal: drop ? drop.precio_normal : null, cupo: drop ? drop.cupo : null });
       setCodigo('');
       if (navigator.vibrate) navigator.vibrate(150);
     }
@@ -97,7 +97,33 @@ export default function Escanear() {
       </form>
 
       {error && <div className="error">{error}</div>}
-      {resultado && (
+      {resultado && String(resultado.tipo).startsWith('grupal_') && (
+        // Grupales: 1er escaneo = llegada (entra a la ronda) · 2º escaneo = pago (con descuento o normal)
+        <div className="exito" style={resultado.tipo === 'grupal_descuento' ? { background: 'var(--amarillo)' } : resultado.tipo === 'grupal_normal' ? { background: 'var(--rojo)', color: '#fff' } : undefined}>
+          <b className="letrista" style={{ fontSize: 22 }}>
+            {resultado.tipo === 'grupal_llegada' ? 'LLEGÓ: ENTRÓ A LA RONDA'
+              : resultado.tipo === 'grupal_descuento' ? '✓ RONDA COMPLETA: CON DESCUENTO'
+              : resultado.tipo === 'grupal_en_curso' ? 'RONDA EN CURSO'
+              : '✗ PRECIO NORMAL'}
+          </b>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>{resultado.titulo}</span>
+          <span style={{ fontSize: 15 }}>{resultado.beneficio}</span>
+          {resultado.tipo === 'grupal_descuento' && resultado.precio ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span>Cobrar</span>
+              <span className="precio">{formatoPrecio(resultado.precio)}{resultado.precio_normal ? <s style={{ fontSize: 16, marginLeft: 8, opacity: 0.7 }}>{formatoPrecio(resultado.precio_normal)}</s> : null}</span>
+            </div>
+          ) : null}
+          {(resultado.tipo === 'grupal_normal' || resultado.tipo === 'grupal_en_curso') && resultado.precio_normal ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span>Cobrar</span><span className="precio">{formatoPrecio(resultado.precio_normal)}</span>
+            </div>
+          ) : null}
+          {resultado.tipo === 'grupal_llegada' && <span style={{ fontSize: 13 }}>Al pagar, vuelve a escanear su código: ahí sabrás si se lleva el descuento.{resultado.lamina_nueva ? ' · ¡Ganó tu lámina!' : ''}</span>}
+          {resultado.tipo === 'grupal_en_curso' && <span style={{ fontSize: 13 }}>Si la ronda se completa antes de que pague, escanéalo de nuevo y sale con descuento. Si paga ahora, es precio normal.</span>}
+        </div>
+      )}
+      {resultado && !String(resultado.tipo).startsWith('grupal_') && (
         <div className="exito">
           <b className="letrista" style={{ fontSize: 22 }}>¡CANJEADO!</b>
           <span style={{ fontWeight: 700, fontSize: 16 }}>{resultado.titulo}</span>
