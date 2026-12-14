@@ -31,7 +31,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const nombreBarrio = (b && b.nombre) || 'Barrio Italia';
   const lugar = b ? (barrioActual.dentro ? `${b.nombre} · ${b.comuna}` : b.nombre) : 'Barrio Italia';
   const [filtro, setFiltro] = useState('todo');
-  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const [elegido, setElegido] = useState(null);
   const { height: altoPantalla } = useWindowDimensions();
   const [gustos, setGustos] = useState([]);
   const [i, setI] = useState(0);
@@ -254,10 +254,42 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       {lista.map(tarjetaDrop)}
     </ScrollView>
   );
+  // La carta: sugerencias por afinidad y distancia. Tocar una abre el mapa con la ruta a ese local
+  const listaCarta = paraTi.length ? paraTi : visibles.map((d) => ({ d, porque: cuad(d.cuadras) }));
+  const elegirDrop = (d) => {
+    const p = coords[d.local_id];
+    if (p && comoLlegar) { registrar(d.drop_id, 'como_llegar'); setElegido(d); comoLlegar({ ...p, nombre: d.local_nombre }); } else alAbrir(d);
+  };
+  const carta = (
+    <View style={{ paddingHorizontal: 14, paddingTop: 10, gap: 10 }}>
+      {listaCarta.map(({ d, porque }) => {
+        const dist = cuad(d.cuadras);
+        return (
+          <Pressable key={d.drop_id} onPress={() => elegirDrop(d)} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}, ${dist}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, shadowColor: '#111111', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
+            <View style={{ width: 64, height: 64, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: C.crema }}>
+              <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={64} alto={64} borde={false} imagen={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url} />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 11, letterSpacing: 0.6, color: C.rojoTexto, textTransform: 'uppercase' }} numberOfLines={1}>{porque === dist ? dist : `${porque} · ${dist}`}</Text>
+              <Text style={{ fontFamily: F.negrita, fontSize: 17, letterSpacing: -0.3 }} numberOfLines={1}>{d.local_nombre}</Text>
+              <FraseGlosario texto={d.frase || d.titulo} colorAyuda={C.rojoTexto} numberOfLines={2} style={{ fontFamily: F.media, fontSize: 13, lineHeight: 17, color: '#444444' }} />
+            </View>
+            <View style={{ alignItems: 'center', gap: 4 }}>
+              <View style={{ backgroundColor: C.amarillo, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 16 }}>{d.tipo === 'sorpresa' ? '¿?' : precio(d.precio) || 'DROP'}</Text>
+              </View>
+              <Text style={{ fontFamily: F.negrita, fontSize: 10, color: C.gris }}>{t('quedan', 'left')} {d.quedan}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
   const dropsModernos = (
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 18, paddingTop: 20 }}>
-        <Text style={{ fontFamily: F.negrita, fontSize: 22, letterSpacing: -0.6 }}>{t('Cerca de ti', 'Cerca · Near you')}</Text>
+        <Text style={{ fontFamily: F.negrita, fontSize: 22, letterSpacing: -0.6 }}>{t('La carta de hoy', 'Today’s menu')}</Text>
         <Pressable onPress={alVerMapa} accessibilityRole="button"><Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.gris }}>{t('Ver en el mapa', 'Ver mapa')}</Text></Pressable>
       </View>
       {selectorDistancia}
@@ -308,19 +340,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
             </Text>
           </Pressable>
         </View>
-      ) : filasPorCategoria ? (
-        <>
-          {filaDrops(visibles.slice(0, 6))}
-          {filasPorCategoria.map((g) => (
-            <View key={g.id}>
-              <Text style={{ fontFamily: F.negrita, fontSize: 17, letterSpacing: -0.3, paddingHorizontal: 18, paddingTop: 4 }}>
-                {tur ? categoriaTur(g.id, lang) || textoCategoria(g.id) : textoCategoria(g.id)} <Text style={{ color: C.gris, fontSize: 13 }}>· {g.drops.length}</Text>
-              </Text>
-              {filaDrops(g.drops)}
-            </View>
-          ))}
-        </>
-      ) : filaDrops(visibles)}
+      ) : carta}
     </>
   );
   // ¿Estás dentro de un patio o mall? Se muestra su plano en vez del mapa de calles
@@ -421,60 +441,9 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     </>
   );
 
-  const conHoja = moderno && !enLugar && !destino && paraTi.length > 0;
-  const top = paraTi[0];
-  const hoja = conHoja ? (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 86, zIndex: 4000 }}>
-      <View style={{ borderRadius: R(22), overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, shadowColor: '#111111', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 12 }}>
-        {hojaAbierta ? (
-          <View style={{ maxHeight: Math.round(altoPantalla * 0.55) }}>
-            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
-              <Text style={{ fontFamily: F.negrita, fontSize: 20, letterSpacing: -0.5 }}>{t('Para ti, ahora', 'For you, now')}</Text>
-              <Text style={{ fontFamily: F.media, fontSize: 12, color: C.gris }}>{t('Toca uno para verlo en el mapa con cómo llegar.', 'Tap one to see it on the map.')}</Text>
-            </View>
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
-              {paraTi.map(({ d, porque }) => (
-                <Pressable key={d.drop_id} onPress={() => { setHojaAbierta(false); const p = coords[d.local_id]; if (p && comoLlegar) { registrar(d.drop_id, 'como_llegar'); comoLlegar({ ...p, nombre: d.local_nombre }); } else alAbrir(d); }} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 16, backgroundColor: C.crema }}>
-                  <View style={{ width: 58, height: 58, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
-                    <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={58} alto={58} borde={false} imagen={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url} />
-                  </View>
-                  <View style={{ flex: 1, gap: 1 }}>
-                    <Text style={{ fontFamily: F.negrita, fontSize: 11, letterSpacing: 0.6, color: C.rojoTexto, textTransform: 'uppercase' }} numberOfLines={1}>{porque}</Text>
-                    <Text style={{ fontFamily: F.negrita, fontSize: 16, letterSpacing: -0.3 }} numberOfLines={1}>{d.local_nombre}</Text>
-                    <Text style={{ fontFamily: F.media, fontSize: 13, color: '#444444' }} numberOfLines={1}>{d.frase || d.titulo}</Text>
-                  </View>
-                  <Pressable onPress={() => { setHojaAbierta(false); alAbrir(d); }} accessibilityRole="button" accessibilityLabel={t('Ver el drop', 'See the drop')} hitSlop={8}
-                    style={{ backgroundColor: C.amarillo, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center' }}>
-                    <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>{d.tipo === 'sorpresa' ? '¿?' : precio(d.precio) || 'DROP'}</Text>
-                    <Text style={{ fontFamily: F.negrita, fontSize: 10 }}>{t('Lo quiero', 'Get it')}</Text>
-                  </Pressable>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
-        <Pressable onPress={() => setHojaAbierta(!hojaAbierta)} accessibilityRole="button" accessibilityState={{ expanded: hojaAbierta }}
-          accessibilityLabel={t(`${paraTi.length} drops cerca. Toca para ${hojaAbierta ? 'cerrar' : 'verlos'}.`, `${paraTi.length} drops nearby`)}
-          style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: C.rojo }}>
-          <Text style={{ fontSize: 18 }}>⚡</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: F.negrita, fontSize: 15, color: '#FFFFFF' }}>
-              {lejos ? t(`${paraTi.length} drops, los más cercanos`, `${paraTi.length} closest drops`) : t(`${paraTi.length} ${paraTi.length === 1 ? 'drop' : 'drops'} cerca de ti`, `${paraTi.length} drops near you`)}
-            </Text>
-            {!hojaAbierta && top ? <Text style={{ fontFamily: F.media, fontSize: 12, color: '#FFFFFF' }} numberOfLines={1}>{top.d.local_nombre} · {top.porque}</Text> : null}
-          </View>
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" accessibilityElementsHidden importantForAccessibility="no">
-            <Path d={hojaAbierta ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} />
-          </Svg>
-        </Pressable>
-      </View>
-    </View>
-  ) : null;
-
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: conHoja ? 180 : 110 }}
+    <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 110 }}
       refreshControl={<RefreshControl refreshing={refrescando} onRefresh={async () => { setRefrescando(true); await alRefrescar(); setRefrescando(false); }} />}>
       {moderno ? cabeceraModerna : (
         <>
@@ -543,14 +512,36 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
 
       {moderno ? (
         <>
+          {destino ? (
+            <View style={{ paddingTop: 10 }}>
+              <Pressable onPress={() => { setElegido(null); alCerrarRuta(); }} accessibilityRole="button"
+                style={{ alignSelf: 'flex-start', marginLeft: 16, height: 38, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, justifyContent: 'center' }}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 13 }}>← {t('La carta', 'Back')}</Text>
+              </Pressable>
+              <Seguro><MiniMapa alto={Math.max(300, Math.round(altoPantalla * 0.5))} pos={pos} yo={pos && !pos.aprox ? pos : null} drops={drops.filter((d) => !d.lejos_marca)} alAbrir={alAbrir} alVerMapa={alVerMapa} t={t} lugares={lugares} alAbrirLugar={alAbrirLugar} destino={destino} alCerrarRuta={() => { setElegido(null); alCerrarRuta(); }} radio={radio} textoRadio={textoRadio} /></Seguro>
+              {elegido && destino.nombre === elegido.local_nombre ? (
+                <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: C.borde, padding: 14, gap: 8 }}>
+                  <Text style={{ fontFamily: F.negrita, fontSize: 11, letterSpacing: 0.6, color: C.rojoTexto, textTransform: 'uppercase' }}>{cuad(elegido.cuadras)} · {t('quedan', 'left')} {elegido.quedan}</Text>
+                  <Text style={{ fontFamily: F.negrita, fontSize: 20, letterSpacing: -0.4 }}>{elegido.local_nombre}</Text>
+                  <FraseGlosario texto={elegido.frase || elegido.titulo} colorAyuda={C.rojoTexto} numberOfLines={3} style={{ fontFamily: F.media, fontSize: 14, lineHeight: 18, color: '#444444' }} />
+                  <Pressable onPress={() => alAbrir(elegido)} accessibilityRole="button" style={{ height: 46, borderRadius: 14, backgroundColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: F.negrita, fontSize: 15, color: '#FFFFFF' }}>{t('Lo quiero', 'Get it')} · {elegido.tipo === 'sorpresa' ? '¿?' : precio(elegido.precio) || 'DROP'}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 14 }}>
             {CATEGORIAS.map((c) => <Pildora key={c.id} texto={tur ? categoriaTur(c.id, lang) || c.texto : c.texto} categoria={c.id} activa={filtro === c.id} onPress={() => setFiltro(c.id)} />)}
           </ScrollView>
-          {enLugar ? bloqueLugar : <Seguro><MiniMapa alto={Math.max(300, Math.round(altoPantalla * 0.56))} pos={visita ? { lat: visita.lat, lng: visita.lng } : pos} yo={!visita && pos && !pos.aprox ? pos : null} visitando={visita ? (b ? b.nombre : t('otro barrio', 'another area')) : null} drops={drops.filter((d) => !d.lejos_marca && (filtro === 'todo' || tieneCategoria(d, filtro)))} alAbrir={alAbrir} alVerMapa={alVerMapa} t={t} lugares={lugares} alAbrirLugar={alAbrirLugar} destino={destino} alCerrarRuta={alCerrarRuta} radio={visita ? 200 : radio} textoRadio={visita ? '2 cuadras' : textoRadio} /></Seguro>}
+          {enLugar ? bloqueLugar : null}
           {filaLugares}
           {dropsModernos}
           {bloqueFrase}
           {bloqueBarrios}
+            </>
+          )}
         </>
       ) : (
         <>
@@ -584,7 +575,6 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         </View>
       </View>
     </ScrollView>
-    {hoja}
     </View>
   );
 }
