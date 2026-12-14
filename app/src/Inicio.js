@@ -106,24 +106,37 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     if (!idBarrio) { setPremio(null); return; }
     supabase.rpc('mi_arte', { p_barrio: idBarrio }).then((r) => setPremio(!r.error && r.data && r.data[0] && !r.data[0].canjeado_at ? r.data[0] : null), () => {});
   }, [idBarrio, usuario && usuario.id]);
-  // Paseo de drops: une los más cercanos en una sola caminata (el siguiente siempre es el más cerca del anterior)
+  // Paseo de drops según la hora: desayuno, almuerzo, once o comida. Una sola parada "de comer" (nadie almuerza dos veces),
+  // después el postre o el café, y el resto tiendas; siempre al más cerca del anterior
+  const momento = hora >= 6 && hora < 11 ? { id: 'desayuno', nombre: t('desayuno', 'breakfast'), ancla: ['cafe', 'dulce', 'almacen'], despues: [] }
+    : hora >= 11 && hora < 16 ? { id: 'almuerzo', nombre: t('almuerzo', 'lunch'), ancla: ['comer'], despues: ['cafe', 'dulce'] }
+    : hora >= 16 && hora < 19 ? { id: 'once', nombre: t('once', 'tea time'), ancla: ['cafe', 'dulce'], despues: [] }
+    : { id: 'comida', nombre: t('comida', 'dinner'), ancla: ['comer', 'tomar'], despues: ['tomar', 'envivo', 'musica'] };
+  const DE_COMER = ['comer', 'cafe', 'dulce', 'tomar', 'almacen'];
   const paseo = (() => {
     if (!pos || pos.aprox) return null;
     const libres = visibles.filter((d) => coords[d.local_id]).map((d) => ({ d, p: coords[d.local_id] }));
-    const vistos = new Set();
+    const usados = new Set();
     const paradas = [];
     let aqui = pos;
-    while (paradas.length < 4) {
+    const masCerca = (ok) => {
       let mejor = null, dm = Infinity;
       libres.forEach((x) => {
-        if (vistos.has(x.d.local_id)) return;
+        if (usados.has(x.d.local_id) || !ok(x.d)) return;
         const m = Math.hypot((x.p.lat - aqui.lat) * 111320, (x.p.lng - aqui.lng) * 93000);
         if (m < dm) { dm = m; mejor = x; }
       });
-      if (!mejor || dm > 1500) break;
-      vistos.add(mejor.d.local_id);
-      paradas.push({ lat: mejor.p.lat, lng: mejor.p.lng, nombre: mejor.d.local_nombre });
-      aqui = mejor.p;
+      return mejor && dm <= 1500 ? mejor : null;
+    };
+    const sumar = (x) => { usados.add(x.d.local_id); paradas.push({ lat: x.p.lat, lng: x.p.lng, nombre: x.d.local_nombre }); aqui = x.p; };
+    const es = (d, cats) => cats.some((c) => tieneCategoria(d, c));
+    const ancla = masCerca((d) => es(d, momento.ancla));
+    if (ancla) sumar(ancla);
+    if (ancla && momento.despues.length) { const x = masCerca((d) => es(d, momento.despues) && !es(d, momento.ancla.filter((c) => !momento.despues.includes(c)))); if (x) sumar(x); }
+    while (paradas.length < 4) {
+      const x = masCerca((d) => !es(d, DE_COMER)) || (!ancla ? masCerca(() => true) : null);
+      if (!x) break;
+      sumar(x);
     }
     return paradas.length >= 2 ? paradas : null;
   })();
@@ -338,10 +351,10 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       ) : null}
       <FranjaLanzamiento t={t} />
       {paseo && comoLlegar ? (
-        <Pressable onPress={() => comoLlegar({ ...paseo[paseo.length - 1], nombre: t(`Paseo: ${paseo.length} drops`, `Walk: ${paseo.length} drops`), paradas: paseo })} accessibilityRole="button"
+        <Pressable onPress={() => comoLlegar({ ...paseo[paseo.length - 1], nombre: t(`Paseo de ${momento.nombre}: ${paseo.length} drops`, `${momento.nombre} walk: ${paseo.length} drops`), paradas: paseo })} accessibilityRole="button"
           style={{ marginHorizontal: 16, marginTop: 10, minHeight: 44, borderRadius: R(14), backgroundColor: C.negro, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 }}>
           <Text style={{ fontSize: 16 }}>🚶</Text>
-          <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{t(`Arma mi paseo · ${paseo.length} drops`, `Plan my walk · ${paseo.length} drops`)}</Text>
+          <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{t(`Arma mi paseo de ${momento.nombre} · ${paseo.length} drops`, `Plan my ${momento.nombre} walk · ${paseo.length} drops`)}</Text>
         </Pressable>
       ) : null}
       {premio ? (
