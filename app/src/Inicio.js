@@ -7,7 +7,7 @@ import { Ola, Brillo, Pildora, EtiquetaPrecio, Boton, FondoBauhaus, PuntosPop, G
 import { useIdioma, FraseGlosario, CATEGORIA_TUR, categoriaTur, SelectorIdioma } from './idioma';
 import Logo from './Logo';
 import { SelectorBarrios, useCoordenadas, lugarDe } from './MapaComun';
-import { barrioDe } from './barrios';
+import { barrioDe, metros } from './barrios';
 import { useEstilo } from './estilo';
 import Portada from './Portada';
 import MiniMapa from './MiniMapa';
@@ -610,7 +610,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     const p = coords[d.local_id];
     if (!p) return;
     const bb = barrioDe(p, barrios);
-    if (!bb.dentro || !bb.barrio || bb.barrio.id === actualId) return;
+    // Dentro del límite del barrio o, si el límite no calza, a menos de 1,5 km de su centro
+    if (!bb.barrio || bb.barrio.id === actualId || (!bb.dentro && metros(p, bb.barrio) > 1500)) return;
     (gruposBarrio[bb.barrio.id] = gruposBarrio[bb.barrio.id] || { barrio: bb.barrio, lista: [] }).lista.push(d);
   });
   const bloqueOtrosBarrios = Object.values(gruposBarrio).sort((x, y) => y.lista.length - x.lista.length).slice(0, 3).map((g) =>
