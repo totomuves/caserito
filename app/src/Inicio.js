@@ -430,11 +430,11 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
           <View style={{ maxHeight: Math.round(altoPantalla * 0.55) }}>
             <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
               <Text style={{ fontFamily: F.negrita, fontSize: 20, letterSpacing: -0.5 }}>{t('Para ti, ahora', 'For you, now')}</Text>
-              <Text style={{ fontFamily: F.media, fontSize: 12, color: C.gris }}>{t('Primero lo que sigues y lo que te tinca, después lo que se acaba.', 'What you follow and like first, then what ends soon.')}</Text>
+              <Text style={{ fontFamily: F.media, fontSize: 12, color: C.gris }}>{t('Toca uno para verlo en el mapa con cómo llegar.', 'Tap one to see it on the map.')}</Text>
             </View>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
               {paraTi.map(({ d, porque }) => (
-                <Pressable key={d.drop_id} onPress={() => { setHojaAbierta(false); alAbrir(d); }} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}
+                <Pressable key={d.drop_id} onPress={() => { setHojaAbierta(false); const p = coords[d.local_id]; if (p && comoLlegar) { registrar(d.drop_id, 'como_llegar'); comoLlegar({ ...p, nombre: d.local_nombre }); } else alAbrir(d); }} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 16, backgroundColor: C.crema }}>
                   <View style={{ width: 58, height: 58, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
                     <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={58} alto={58} borde={false} imagen={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url} />
@@ -444,9 +444,11 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
                     <Text style={{ fontFamily: F.negrita, fontSize: 16, letterSpacing: -0.3 }} numberOfLines={1}>{d.local_nombre}</Text>
                     <Text style={{ fontFamily: F.media, fontSize: 13, color: '#444444' }} numberOfLines={1}>{d.frase || d.titulo}</Text>
                   </View>
-                  <View style={{ backgroundColor: C.amarillo, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+                  <Pressable onPress={() => { setHojaAbierta(false); alAbrir(d); }} accessibilityRole="button" accessibilityLabel={t('Ver el drop', 'See the drop')} hitSlop={8}
+                    style={{ backgroundColor: C.amarillo, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center' }}>
                     <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>{d.tipo === 'sorpresa' ? '¿?' : precio(d.precio) || 'DROP'}</Text>
-                  </View>
+                    <Text style={{ fontFamily: F.negrita, fontSize: 10 }}>{t('Lo quiero', 'Get it')}</Text>
+                  </Pressable>
                 </Pressable>
               ))}
             </ScrollView>

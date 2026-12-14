@@ -18,6 +18,7 @@ import { supabase, explicar, esDeRed } from './src/supabase';
 import { C, F, BARRIO_ITALIA, R, tieneCategoria } from './src/tema';
 import { IdiomaProvider, useIdioma } from './src/idioma';
 import Inicio from './src/Inicio';
+import Locales from './src/Locales';
 import Mapa from './src/Mapa';
 import Album from './src/Album';
 import Drop from './src/Drop';
@@ -391,6 +392,9 @@ function Caserito() {
               avisoQr={avisoQr} alCerrarAvisoQr={() => setAvisoQr('')} barrioActual={barrioDe(pos, barrios)} barrioLejos={centroLejos && centroLejos.nombre}
               barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto}
               avisos={avisos} avisoMotivo={avisoMotivo} alPrenderAvisos={prenderAvisos} alCerrarAvisos={cerrarAvisos} />
+          ) : pestana === 'locales' ? (
+            <Locales usuario={usuario} pos={pos} drops={drops} barrios={barrios} lugares={lugares} alAbrir={abrir} alAbrirLugar={setLugarAbierto}
+              alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); setPestana('inicio'); }} />
           ) : pestana === 'tu' ? (
             <Cuenta key={usuario.id} usuario={usuario} alAyuda={() => setPestana('ayuda')} />
           ) : pestana === 'mapa' ? (
@@ -404,7 +408,7 @@ function Caserito() {
           {!dropAbierto && (
             <View style={{ position: 'absolute', left: 12, right: 12, bottom: 14, height: 64, backgroundColor: C.papel, borderWidth: estilo === 'moderno' ? 1 : 3, borderColor: C.borde, borderRadius: R(22), overflow: 'hidden', flexDirection: 'row', zIndex: 5000, elevation: 20, shadowColor: C.sombra, shadowOffset: estilo === 'moderno' ? { width: 0, height: 6 } : { width: 5, height: 5 }, shadowOpacity: 1, shadowRadius: estilo === 'moderno' ? 14 : 0 }}>
               <Tab id="inicio" texto={t("Inicio", "Inicio")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="cuadrado" fondo={C.amarillo} />
-              <Tab id="mapa" texto={t("Mapa", "Mapa")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="circulo" fondo={C.rojo} />
+              <Tab id="locales" texto={t("Locales", "Places")} actual={pestana === 'mapa' ? 'locales' : pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="circulo" fondo={C.rojo} />
               <Tab id="album" texto={t("Álbum", "Álbum")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="triangulo" fondo={C.azul} />
               <Tab id="tu" texto={t("Tú", "Tú")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="cuarto" fondo={C.negro} />
             </View>
@@ -419,6 +423,7 @@ function Caserito() {
 const ICONOS_CLASICOS = {
   inicio: 'M3 10l9-6 9 6M5 10v10h14V10M10 20v-5h4v5',
   mapa: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
+  locales: 'M4 9l1.5-5h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.3 0a2.7 2.7 0 0 0 5.4 0a2.7 2.7 0 0 0 5.3 0M5 11v9h14v-9M10 20v-5h4v5',
   album: 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 12h16M12 3v18',
   tu: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
 };
