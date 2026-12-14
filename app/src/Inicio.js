@@ -42,6 +42,10 @@ export function cocinasDe(d) {
   return COCINAS_CLAVE.filter(([, ks]) => ks.some((k) => txt.includes(k))).map(([n]) => n);
 }
 
+// Categorías de cada momento del día (para el filtro del Inicio)
+const CATS_MOMENTO = { desayuno: ['cafe', 'dulce', 'almacen'], almuerzo: ['comer', 'cafe', 'dulce'], once: ['cafe', 'dulce'], comida: ['comer', 'tomar', 'envivo', 'musica'] };
+const DE_COMIDA = ['comer', 'cafe', 'tomar', 'dulce', 'almacen'];
+
 // Reloj que corre solo (no re-dibuja todo el Inicio cada segundo)
 function Reloj({ hasta, style }) {
   const [, setTic] = useState(0);
@@ -178,7 +182,11 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     return (d.cuadras || 0) * 100;
   };
   // Siempre el más cercano primero
-  const visibles = (filtro === 'todo' ? drops : drops.filter((d) => tieneCategoria(d, filtro))).slice().sort((a, b) => metrosA(a) - metrosA(b));
+  // Filtro: 'todo', un momento ('m:almuerzo') o la categoría principal de un local ('diseno', 'ropa'…)
+  const pasaFiltro = (d) => (filtro === 'todo' ? true
+    : filtro.startsWith('m:') ? (CATS_MOMENTO[filtro.slice(2)] || []).some((c) => tieneCategoria(d, c))
+    : d.categoria === filtro);
+  const visibles = drops.filter(pasaFiltro).slice().sort((a, b) => metrosA(a) - metrosA(b));
   // Con muchos drops: una fila con lo más cerca y después una fila por categoría (la que tiene el drop más cercano, arriba)
   const filasPorCategoria = (() => {
     if (filtro !== 'todo' || visibles.length <= 4) return null;
@@ -489,7 +497,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     </View>
   ) : null);
   const barrioDeDrop = (d) => d.barrio_nombre || d.barrio || '';
-  const enFiltro = (d) => filtro === 'todo' || tieneCategoria(d, filtro);
+  const enFiltro = pasaFiltro;
   const ciudad = todosDrops.filter(enFiltro);
   const filaMejores = ciudad.filter((d) => ahorro(d) > 0 || d.precio != null).slice().sort((a, b) => ahorro(b) - ahorro(a) || (a.precio ?? 1e9) - (b.precio ?? 1e9)).slice(0, 8);
   const filaCerca = visibles.slice(0, 10);
@@ -566,17 +574,21 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       );
     }} />
   );
+  // Botonera: Todos · momentos del día · categorías de los locales con drops en la zona (Diseño, Ropa…)
+  const catsZona = [...new Set(drops.map((d) => d.categoria).filter((c) => c && !DE_COMIDA.includes(c)))];
+  const chip = (key, texto, activo, onPress) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: activo }}
+      style={{ height: 38, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: C.negro, backgroundColor: activo ? C.negro : '#FFFFFF', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: F.negrita, fontSize: 13, color: activo ? C.amarillo : C.negro }}>{texto}</Text>
+    </Pressable>
+  );
   const botonesMomento = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
-      {Object.values(MOMENTOS).map((m) => {
-        const activo = momento.id === m.id;
-        return (
-          <Pressable key={m.id} onPress={() => setMomentoId(m.id === momentoAuto ? null : m.id)} accessibilityRole="button" accessibilityState={{ selected: activo }}
-            style={{ height: 38, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: C.negro, backgroundColor: activo ? C.negro : '#FFFFFF', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: F.negrita, fontSize: 13, color: activo ? C.amarillo : C.negro }}>{m.boton}</Text>
-          </Pressable>
-        );
-      })}
+      {chip('todo', t('Todos', 'All'), filtro === 'todo', () => { setFiltro('todo'); setMomentoId(null); })}
+      {Object.values(MOMENTOS).map((m) => chip(m.id, m.boton, filtro === `m:${m.id}`, () => {
+        if (filtro === `m:${m.id}`) { setFiltro('todo'); setMomentoId(null); } else { setFiltro(`m:${m.id}`); setMomentoId(m.id); }
+      }))}
+      {catsZona.map((c) => chip(c, tur ? categoriaTur(c, lang) || textoCategoria(c) : textoCategoria(c), filtro === c, () => setFiltro(filtro === c ? 'todo' : c)))}
     </ScrollView>
   );
   const enHero = new Set(heroLista.map((d) => d.drop_id));
