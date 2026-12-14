@@ -142,18 +142,23 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   })();
   const minutosQuedan = (d) => Math.round((new Date(d.termina_at).getTime() - Date.now()) / 60000);
 
-  // "Para ti, ahora": primero lo que sigues y lo que te gusta, después lo que se acaba y lo más cerca
+  const ahorro = (d) => { const n = normales[d.drop_id]; return n && d.precio != null && n > d.precio ? Math.round(((n - d.precio) / n) * 100) : 0; };
+  // La carta: manda el drop (qué tan bueno es, si te gusta, si lo sigues, si se acaba); la distancia pesa poco
+  // (caminar 400 m más vale lo mismo que 10% de descuento)
   const paraTi = visibles.filter((d) => !d.lejos_marca).map((d) => {
     const min = minutosQuedan(d);
     const sigo = !!(seguidos && seguidos.has(d.local_id));
     const gusta = activos.some((c) => tieneCategoria(d, c));
-    let puntos = -metrosA(d) / 100;
-    if (sigo) puntos += 4;
+    const a = ahorro(d);
+    let puntos = a / 10 - metrosA(d) / 400;
+    if (sigo) puntos += 3;
     if (gusta) puntos += 3;
     if (min <= 60) puntos += 2;
     if (d.quedan > 0 && d.quedan <= 3) puntos += 1.5;
+    if (d.tipo === 'sorpresa' || d.tipo === 'grupal') puntos += 1;
     const cat = (tur ? categoriaTur(d.categoria, lang) || textoCategoria(d.categoria) : textoCategoria(d.categoria)).toLowerCase();
-    const porque = sigo ? t('♥ Sigues este local', '♥ You follow it')
+    const porque = a >= 25 ? t(`${a}% más barato`, `${a}% off`)
+      : sigo ? t('♥ Sigues este local', '♥ You follow it')
       : gusta ? t(`Te tinca: ${cat}`, `You like ${cat}`)
       : min <= 60 ? t(`⚡ Se acaba en ${Math.max(1, min)} min`, `⚡ Ends in ${Math.max(1, min)} min`)
       : d.quedan > 0 && d.quedan <= 3 ? t(`Quedan solo ${d.quedan}`, `Only ${d.quedan} left`)
@@ -307,7 +312,6 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     </View>
   );
   // Las 5 mejores: el descuento más grande (precio drop vs precio normal); sin precio normal, el más barato
-  const ahorro = (d) => { const n = normales[d.drop_id]; return n && d.precio != null && n > d.precio ? Math.round(((n - d.precio) / n) * 100) : 0; };
   const mejores = visibles.filter((d) => !d.lejos_marca && (ahorro(d) > 0 || d.precio != null))
     .slice().sort((a, b) => ahorro(b) - ahorro(a) || (a.precio ?? 1e9) - (b.precio ?? 1e9)).slice(0, 5);
   const bloqueMejores = mejores.length >= 2 ? (
