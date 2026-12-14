@@ -32,6 +32,13 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const lugar = b ? (barrioActual.dentro ? `${b.nombre} · ${b.comuna}` : b.nombre) : 'Barrio Italia';
   const [filtro, setFiltro] = useState('todo');
   const [elegido, setElegido] = useState(null);
+  const [normales, setNormales] = useState({});
+  const idsDrops = drops.map((d) => d.drop_id).join(',');
+  useEffect(() => {
+    if (!idsDrops) return;
+    supabase.from('drops').select('id, precio_normal').in('id', idsDrops.split(','))
+      .then(({ data }) => { const n = {}; (data || []).forEach((r) => { if (r.precio_normal) n[r.id] = r.precio_normal; }); setNormales(n); }, () => {});
+  }, [idsDrops]);
   const { height: altoPantalla } = useWindowDimensions();
   const [gustos, setGustos] = useState([]);
   const [i, setI] = useState(0);
@@ -286,6 +293,29 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       })}
     </View>
   );
+  // Las 5 mejores: el descuento más grande (precio drop vs precio normal); sin precio normal, el más barato
+  const ahorro = (d) => { const n = normales[d.drop_id]; return n && d.precio != null && n > d.precio ? Math.round(((n - d.precio) / n) * 100) : 0; };
+  const mejores = visibles.filter((d) => !d.lejos_marca && (ahorro(d) > 0 || d.precio != null))
+    .slice().sort((a, b) => ahorro(b) - ahorro(a) || (a.precio ?? 1e9) - (b.precio ?? 1e9)).slice(0, 5);
+  const bloqueMejores = mejores.length >= 2 ? (
+    <View style={{ paddingTop: 14 }}>
+      <Text style={{ fontFamily: F.negrita, fontSize: 17, letterSpacing: -0.3, paddingHorizontal: 18 }}>{t('Las 5 mejores ahora', 'Top 5 deals now')}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
+        {mejores.map((d, k) => {
+          const a = ahorro(d);
+          return (
+            <Pressable key={d.drop_id} onPress={() => elegirDrop(d)} accessibilityRole="button" accessibilityLabel={`${k + 1}. ${d.local_nombre}`}
+              style={{ width: 138, backgroundColor: k === 0 ? C.amarillo : '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: k === 0 ? C.negro : C.borde, padding: 10, gap: 2 }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 11, color: k === 0 ? C.negro : C.rojoTexto }}>#{k + 1} · {(tur ? categoriaTur(d.categoria, lang) || textoCategoria(d.categoria) : textoCategoria(d.categoria)).toUpperCase()}</Text>
+              <Text style={{ fontFamily: F.negrita, fontSize: 24, letterSpacing: -0.8 }}>{a ? `-${a}%` : d.tipo === 'sorpresa' ? '¿?' : precio(d.precio)}</Text>
+              <Text style={{ fontFamily: F.negrita, fontSize: 13 }} numberOfLines={1}>{d.local_nombre}</Text>
+              <Text style={{ fontFamily: F.media, fontSize: 11, color: k === 0 ? C.negro : C.gris }} numberOfLines={1}>{a ? `${precio(d.precio)} · ` : ''}{cuad(d.cuadras)}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  ) : null;
   const dropsModernos = (
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 18, paddingTop: 20 }}>
@@ -340,7 +370,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
             </Text>
           </Pressable>
         </View>
-      ) : carta}
+      ) : <>{bloqueMejores}{carta}</>}
     </>
   );
   // ¿Estás dentro de un patio o mall? Se muestra su plano en vez del mapa de calles
