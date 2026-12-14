@@ -33,12 +33,21 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const [filtro, setFiltro] = useState('todo');
   const [elegido, setElegido] = useState(null);
   const [normales, setNormales] = useState({});
+  const [populares, setPopulares] = useState({});
   const todosDrops = dropsMapa && dropsMapa.length ? dropsMapa : drops; // los de toda la ciudad (incluye los cercanos)
   const idsDrops = todosDrops.map((d) => d.drop_id).join(',');
   useEffect(() => {
     if (!idsDrops) return;
     supabase.from('drops').select('id, precio_normal').in('id', idsDrops.split(','))
       .then(({ data }) => { const n = {}; (data || []).forEach((r) => { if (r.precio_normal) n[r.id] = r.precio_normal; }); setNormales(n); }, () => {});
+  }, [idsDrops]);
+  // Lo más canjeado hoy (si la función 038 todavía no está en la base, la fila simplemente no aparece)
+  useEffect(() => {
+    if (!idsDrops) return;
+    supabase.rpc('lo_mas_canjeado').then(({ data, error }) => {
+      if (error || !data) return;
+      const m = {}; data.forEach((r) => { m[r.drop_id] = { pedidos: Number(r.pedidos), canjes: Number(r.canjes) }; }); setPopulares(m);
+    }, () => {});
   }, [idsDrops]);
   const { height: altoPantalla } = useWindowDimensions();
   const [gustos, setGustos] = useState([]);
@@ -366,10 +375,13 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const filaCerca = visibles.filter((d) => !d.lejos_marca).slice(0, 10);
   const filaParaTi = paraTi.filter((x) => x.porque !== cuad(x.d.cuadras)).map((x) => x.d).slice(0, 10);
   const filaSeAcaban = visibles.filter((d) => !d.lejos_marca && minutosQuedan(d) <= 90).slice().sort((a, b) => minutosQuedan(a) - minutosQuedan(b)).slice(0, 10);
+  const fuego = (d) => { const x = populares[d.drop_id]; return x ? x.canjes * 2 + x.pedidos : 0; };
+  const filaPopulares = ciudad.filter((d) => fuego(d) > 0).slice().sort((a, b) => fuego(b) - fuego(a)).slice(0, 10);
   const porqueDe = {}; paraTi.forEach((x) => { porqueDe[x.d.drop_id] = x.porque; });
   const filas = (
     <>
       {fila('mejores', t('Las mejores de la ciudad', 'Best in the city'), filaMejores, (d) => `${ahorro(d) ? `${ahorro(d)}% menos · ` : ''}${barrioDeDrop(d) || cuad(d.cuadras)}`, true)}
+      {fila('populares', t('Lo más canjeado hoy', 'Most redeemed today'), filaPopulares, (d) => { const x = populares[d.drop_id]; return x.canjes ? t(`🔥 ${x.canjes} ${x.canjes === 1 ? 'canje' : 'canjes'} hoy`, `🔥 ${x.canjes} today`) : t(`${x.pedidos} lo ${x.pedidos === 1 ? 'pidió' : 'pidieron'}`, `${x.pedidos} want it`); })}
       {fila('cerca', t('Más cerca de ti', 'Closest to you'), filaCerca, (d) => cuad(d.cuadras))}
       {fila('parati', t('Para ti', 'For you'), filaParaTi, (d) => porqueDe[d.drop_id] || cuad(d.cuadras))}
       {fila('seacaban', t('Se acaban pronto', 'Ending soon'), filaSeAcaban, (d) => t(`⚡ ${Math.max(1, minutosQuedan(d))} min · ${cuad(d.cuadras)}`, `⚡ ${Math.max(1, minutosQuedan(d))} min`))}
