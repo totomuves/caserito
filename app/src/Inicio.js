@@ -6,7 +6,7 @@ import { C, F, letrista, CATEGORIAS, textoCategoria, tieneCategoria, precio, cua
 import { Ola, Brillo, Pildora, EtiquetaPrecio, Boton, FondoBauhaus, PuntosPop, GloboPop, Estallido, ONOMATOPEYAS, Seguro, Tintineo } from './componentes';
 import { useIdioma, FraseGlosario, CATEGORIA_TUR, categoriaTur, SelectorIdioma } from './idioma';
 import Logo from './Logo';
-import { SelectorBarrios, useCoordenadas, lugarDe } from './MapaComun';
+import { SelectorBarrios, useCoordenadas, lugarDe, traerRuta, proximoPaso } from './MapaComun';
 import { barrioDe, metros } from './barrios';
 import { useEstilo } from './estilo';
 import Portada from './Portada';
@@ -187,6 +187,20 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const [verIdiomas, setVerIdiomas] = useState(false);
   const { estilo } = useEstilo();
   const coords = useCoordenadas(estilo === 'diario' ? drops : estilo === 'moderno' ? todosDrops : []);
+  // Ruta a pie al drop al que te sumaste, para dar indicaciones como "en 40 m dobla a la izquierda"
+  const [rutaGuia, setRutaGuia] = useState(null);
+  const sumadoId = (mios.find((p) => !p.canjeado_at && todosDrops.some((x) => x.drop_id === p.drop_id && new Date(x.termina_at).getTime() > Date.now())) || {}).drop_id || null;
+  const sumadoLocal = sumadoId ? (todosDrops.find((x) => x.drop_id === sumadoId) || {}).local_id : null;
+  const destinoGuia = sumadoLocal ? coords[sumadoLocal] : null;
+  useEffect(() => {
+    if (!sumadoId || !destinoGuia || !pos || pos.aprox) { setRutaGuia(null); return undefined; }
+    let vivo = true;
+    const lejosDeLaRuta = rutaGuia && rutaGuia.id === sumadoId && rutaGuia.origen && Math.hypot((rutaGuia.origen.lat - pos.lat) * 111320, (rutaGuia.origen.lng - pos.lng) * 93000) > 150;
+    if (rutaGuia && rutaGuia.id === sumadoId && !lejosDeLaRuta) return undefined;
+    traerRuta({ lat: pos.lat, lng: pos.lng }, { lat: destinoGuia.lat, lng: destinoGuia.lng })
+      .then((r) => { if (vivo) setRutaGuia(r ? { id: sumadoId, ruta: r, origen: { lat: pos.lat, lng: pos.lng } } : null); });
+    return () => { vivo = false; };
+  }, [sumadoId, destinoGuia && destinoGuia.lat, pos && Math.round(pos.lat * 2000), pos && Math.round(pos.lng * 2000)]);
   const [apodo, setApodo] = useState('');
   useEffect(() => {
     if (estilo !== 'moderno') return;
@@ -391,6 +405,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     const cuadrasTxt = m < 150 ? t('a 1 cuadra', '1 block away') : t(`a ${Math.round(m / 100)} cuadras`, `${Math.round(m / 100)} blocks away`);
     const ruta = pt && comoLlegar ? () => comoLlegar({ ...pt, nombre: d.local_nombre }) : null;
     const meta = t(`⏱ queda ${Math.max(1, minutosQuedan(d))} min · ${d.quedan} cupos`, `⏱ ${Math.max(1, minutosQuedan(d))} min left · ${d.quedan} left`);
+    const paso = rutaGuia && rutaGuia.id === d.drop_id && pos ? proximoPaso(rutaGuia.ruta, pos) : null;
+    const indicacion = paso && paso.texto ? (paso.a > 15 ? t(`En ${Math.round(paso.a / 10) * 10} m: ${paso.texto.charAt(0).toLowerCase()}${paso.texto.slice(1)}`, `In ${Math.round(paso.a / 10) * 10} m: ${paso.texto}`) : paso.texto) : null;
     if (m <= 30 || d.dentro_del_radio) {
       return { estado: 'puerta', d, bg: C.negro, tinta: C.amarillo, claro: true, etiqueta: t('📳 ESTÁS EN LA PUERTA', '📳 YOU’RE AT THE DOOR'),
         texto: t(`Entra a ${d.local_nombre} y muestra tu código en caja.`, `Go into ${d.local_nombre} and show your code.`), avance: 1, meta,
@@ -402,16 +418,22 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     ];
     if (m <= 100) {
       return { estado: 'llegando', d, bg: C.rojo, tinta: '#FFFFFF', claro: true, etiqueta: t('¡YA CASI!', 'ALMOST THERE!'),
-        texto: t(`${d.local_nombre} está ${cuadrasTxt}. Llegas en ${min} min.`, `${d.local_nombre} is ${cuadrasTxt}.`), avance, meta, botones };
+        texto: t(`${d.local_nombre} está ${cuadrasTxt}. Llegas en ${min} min.`, `${d.local_nombre} is ${cuadrasTxt}.`), indicacion, avance, meta, botones };
     }
     return { estado: 'camino', d, bg: fondoBanner('cabecera'), tinta: tintaBanner('cabecera'), claro: !bannerClaro('cabecera'), etiqueta: t(`TE SUMASTE A ${d.local_nombre.toUpperCase()}`, `YOU JOINED ${d.local_nombre.toUpperCase()}`),
-      texto: t(`Vas en camino: ${cuadrasTxt} · ${min} min.`, `On your way: ${cuadrasTxt} · ${min} min.`), avance, meta, botones };
+      texto: t(`Vas en camino: ${cuadrasTxt} · ${min} min.`, `On your way: ${cuadrasTxt} · ${min} min.`), indicacion, avance, meta, botones };
   })();
   const estadoGuia = guia ? guia.estado : null;
   const bloqueGuia = guia ? (
     <View style={{ marginTop: 10, gap: 10 }}>
       <Text style={{ fontFamily: F.negrita, fontSize: 12, letterSpacing: 0.8, color: guia.tinta }}>{guia.etiqueta}</Text>
       <Text style={{ fontFamily: F.negrita, fontSize: 26, lineHeight: 28, letterSpacing: -0.8, color: guia.tinta }}>{guia.texto}</Text>
+      {guia.indicacion ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 }}>
+          <Text style={{ fontSize: 22 }}>{/izquierda/i.test(guia.indicacion) ? '⬅️' : /derecha/i.test(guia.indicacion) ? '➡️' : /lleg/i.test(guia.indicacion) ? '📍' : '⬆️'}</Text>
+          <Text style={{ flex: 1, fontFamily: F.negrita, fontSize: 15, color: C.negro }}>{guia.indicacion}</Text>
+        </View>
+      ) : null}
       {guia.avance ? (
         <View style={{ gap: 4 }}>
           <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.45)', overflow: 'hidden' }}>
