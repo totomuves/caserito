@@ -113,6 +113,8 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
   const rumbo = useRumbo(brujula);
   const rumboRef = useRef(0);
+  const brujulaRef = useRef(brujula);
+  brujulaRef.current = brujula;
   rumboRef.current = brujula ? rumbo : 0;
   const tapado = destino ? 90 : 320; // la hoja de abajo (o la barra de pestañas con ruta)
   const tapadoRef = useRef(tapado);
@@ -167,10 +169,11 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
     capaTiendas.current = L.layerGroup().addTo(m);
     capaRuta.current = L.layerGroup().addTo(m);
     const soltarCalles = ESTILO === 'moderno' ? conectarCalles(L, m) : null;
-    m.on('dragstart', () => { seguir.current = false; setSiguiendo(false); });
+    // Como Maps: el mapa siempre se puede mover con el dedo. Al moverlo deja de seguirte, y si estaba girando con la brújula, vuelve al norte
+    m.on('dragstart', () => { seguir.current = false; setSiguiendo(false); if (brujulaRef.current) setBrujula(false); });
     mapa.current = m;
     { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], 16), 16, { animate: false }); }
-    if (brujula) { m.dragging.disable(); if (yo) m.setView(aMi(m, [yo.lat, yo.lng], 17), 17, { animate: false }); } // brújula encendida desde el inicio: modo caminar
+    if (brujula && yo) m.setView(aMi(m, [yo.lat, yo.lng], 17), 17, { animate: false }); // brújula encendida desde el inicio: modo caminar
     setTimeout(() => { m.invalidateSize(); if (seguir.current) { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], m.getZoom()), m.getZoom(), { animate: false }); } }, 60);
     return () => { if (soltarCalles) soltarCalles(); m.remove(); mapa.current = null; marcaYo.current = null; };
   }, []);
@@ -308,10 +311,10 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
       </View>
       <Pressable onPress={async () => {
           const m = mapa.current;
-          if (brujula) { setBrujula(false); guardarBrujula(false); if (m) m.dragging.enable(); return; }
+          if (brujula) { setBrujula(false); guardarBrujula(false); return; }
           if (!(await pedirPermisoRumbo())) return;
           setBrujula(true); guardarBrujula(true); seguir.current = true; setSiguiendo(true);
-          if (m) { m.dragging.disable(); const a = yo || pos; const z = Math.max(m.getZoom(), 17); m.setView(aMi(m, [a.lat, a.lng], z), z, { animate: false }); }
+          if (m) { const a = yo || pos; const z = Math.max(m.getZoom(), 17); m.setView(aMi(m, [a.lat, a.lng], z), z, { animate: false }); }
         }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula: girar el mapa con el teléfono"
         style={{ position: 'absolute', right: 12, bottom: 386, zIndex: 950, width: 46, height: 46, borderRadius: R(14), backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 3, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontSize: 20, transform: [{ rotate: `${-rumbo}deg` }] }}>🧭</Text>
