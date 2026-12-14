@@ -21,7 +21,7 @@ export function urgente(d) {
 const COLORES_FILTRO = [C.rojo, C.azul, C.amarillo, C.negro];
 const FIGURAS_FILTRO = ['circulo', 'cuadrado', 'triangulo', 'cuarto'];
 export const FILTROS = [
-  { id: 'todo', es: 'Todo', en: 'All', pasa: () => true },
+  { id: 'todo', es: 'Todos', en: 'All', pasa: () => true },
   ...CATEGORIAS.filter((c) => c.id !== 'todo').map((c, k) => ({
     id: c.id, es: c.texto, en: c.texto, figura: FIGURAS_FILTRO[k % 4], color: COLORES_FILTRO[k % 4], categoria: c.id,
     pasa: (d) => d.categoria === c.id,
