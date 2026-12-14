@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Animated, Easing, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { C, F, letrista, CATEGORIAS, textoCategoria, tieneCategoria, precio, cuadras, R, ESTILO, sobrio, fondoBanner, tintaBanner, acentoBanner, bannerClaro } from './tema';
@@ -62,13 +62,28 @@ function Reloj({ hasta, style }) {
 const CADA = 4500;
 function Destacado({ lista, render }) {
   const [k, setK] = useState(0);
+  const [vuelta, setVuelta] = useState(0); // se reinicia el reloj al deslizar a mano
+  const dir = React.useRef(1);
   const entrada = React.useRef(new Animated.Value(1)).current;
   const avance = React.useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (lista.length < 2) return undefined;
-    const id = setInterval(() => setK((x) => x + 1), CADA);
+    const id = setInterval(() => { dir.current = 1; setK((x) => x + 1); }, CADA);
     return () => clearInterval(id);
-  }, [lista.length]);
+  }, [lista.length, vuelta]);
+  // Deslizar a la izquierda o derecha con el dedo
+  const n = React.useRef(lista.length);
+  n.current = lista.length;
+  const gesto = React.useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => n.current > 1 && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderRelease: (_, g) => {
+      if (Math.abs(g.dx) < 40) return;
+      dir.current = g.dx < 0 ? 1 : -1;
+      setK((x) => x + (g.dx < 0 ? 1 : n.current - 1));
+      setVuelta((v) => v + 1);
+    },
+  })).current;
   useEffect(() => {
     entrada.setValue(0);
     Animated.spring(entrada, { toValue: 1, friction: 7, tension: 60, useNativeDriver: true }).start();
@@ -80,14 +95,14 @@ function Destacado({ lista, render }) {
   const estilo = {
     opacity: entrada.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }),
     transform: [
-      { translateX: entrada.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) },
+      { translateX: entrada.interpolate({ inputRange: [0, 1], outputRange: [60 * dir.current, 0] }) },
       { scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
-      { rotate: entrada.interpolate({ inputRange: [0, 1], outputRange: ['2deg', '0deg'] }) },
+      { rotate: entrada.interpolate({ inputRange: [0, 1], outputRange: [`${2 * dir.current}deg`, '0deg'] }) },
     ],
   };
   return (
     <View>
-      <Animated.View style={estilo}>{render(lista[i], i)}</Animated.View>
+      <Animated.View style={estilo} {...gesto.panHandlers}>{render(lista[i], i)}</Animated.View>
       {lista.length > 1 ? (
         <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', paddingTop: 10 }}>
           {lista.map((x, j) => (
