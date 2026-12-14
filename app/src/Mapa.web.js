@@ -5,7 +5,7 @@ import { figuraDe } from './componentes';
 import { arteHtml } from './arteLocal';
 import { CSS_PINES, laminaPinHtml, tamLamina, posterPinHtml, tamPoster, separarPines } from './pinesWeb';
 import { conectarCalles, CSS_CALLES } from './callesWeb';
-import { paletaLocal, especialidad, COLOR_TIPO, urgente, etiquetaTag, centroPin, figuraPin, RUTA_PIN, filtrar, useCoordenadas, useLocalesMapa, useTiendasOsm, SelectorBarrios, FiltrosMapa, HojaMapa, ALTO_HOJA, traerRuta, BarraRuta, separarPuntos } from './MapaComun';
+import { paletaLocal, especialidad, COLOR_TIPO, urgente, etiquetaTag, centroPin, figuraPin, RUTA_PIN, filtrar, useCoordenadas, useLocalesMapa, useTiendasOsm, SelectorBarrios, FiltrosMapa, localPasa, HojaMapa, ALTO_HOJA, traerRuta, BarraRuta, separarPuntos } from './MapaComun';
 import { caminar } from './Drop';
 import { useRumbo, pedirPermisoRumbo, brujulaGuardada, guardarBrujula } from './rumbo';
 
@@ -288,7 +288,7 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
     // Igual que en el inicio: cada local es su lámina chica; los que tienen drop, con borde y precio
     const dropDe = {};
     visibles.forEach((d) => { if (!dropDe[d.local_id]) dropDe[d.local_id] = d; });
-    const puntos = locales.map((l) => ({ l, p: l.punto }));
+    const puntos = locales.filter((l) => filtro === 'todo' || dropDe[l.id] || localPasa(l, filtro)).map((l) => ({ l, p: l.punto }));
     visibles.forEach((d) => { if (!locales.some((l) => l.id === d.local_id) && coords[d.local_id]) puntos.push({ l: { id: d.local_id, nombre: d.local_nombre, categoria: d.categoria }, p: coords[d.local_id] }); });
     const items = [];
     puntos.forEach(({ l, p }) => {
@@ -329,7 +329,7 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
           <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: '#1D4ED8', borderWidth: 3, borderColor: '#FFFFFF' }} />
         </Pressable>
       ) : null}
-      <FiltrosMapa drops={drops} filtro={filtro} alElegir={(f) => { setFiltro(f); setSel(null); }} arriba={barrios.length > 1 ? 58 : 10} />
+      <FiltrosMapa drops={drops} locales={locales} pos={pos} filtro={filtro} alElegir={(f) => { setFiltro(f); setSel(null); }} arriba={barrios.length > 1 ? 58 : 10} />
       {destino ? <BarraRuta destino={destino} ruta={ruta} yo={yo || pos} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} /> : null}
       {destino ? null : <HojaMapa drops={visibles} pos={pos} sel={sel} alAbrir={alAbrir} coords={coords} alComoLlegar={alComoLlegarMapa} abierta={hojaAbierta} alAlternar={setHojaAbierta} />}
     </View>

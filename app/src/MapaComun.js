@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import { supabase, leerPunto } from './supabase';
-import { C, F, letrista, precio, cuadras, textoCategoria, R, ESTILO, sobrio } from './tema';
+import { C, F, letrista, precio, cuadras, textoCategoria, R, ESTILO, sobrio, CATEGORIAS } from './tema';
 import { caminar } from './Drop';
 import { figuraDe, colorDe, Figura, PuntosPop, GloboPop, Estallido } from './componentes';
 import { useIdioma, FraseGlosario, CATEGORIA_TUR, categoriaTur } from './idioma';
@@ -16,35 +16,49 @@ export function urgente(d) {
   return (d.tipo !== 'recien_llegado' && d.quedan != null && d.quedan <= 3) || min < 20;
 }
 
-// Filtros del mapa (como en el diseño "Caserito — pantallas")
-const COMIDA = ['comer', 'tomar', 'dulce', 'almacen'];
+// Filtros del mapa: las categorías de los locales que hay en la zona (Comer, Diseño, Ropa…), más Grupales.
+// Cada drop cuenta en la categoría PRINCIPAL de su local: Brainworks sale en Diseño, una tienda de ropa en Ropa.
+const COLORES_FILTRO = [C.rojo, C.azul, C.amarillo, C.negro];
+const FIGURAS_FILTRO = ['circulo', 'cuadrado', 'triangulo', 'cuarto'];
 export const FILTROS = [
   { id: 'todo', es: 'Todo', en: 'All', pasa: () => true },
-  { id: 'comida', es: 'Comida', en: 'Food', figura: 'circulo', color: C.rojo, pasa: (d) => COMIDA.includes(d.categoria) || (d.categorias || []).some((c) => COMIDA.includes(c)) },
-  { id: 'cafe', es: 'Café', en: 'Coffee', figura: 'cuadrado', color: C.azul, pasa: (d) => d.categoria === 'cafe' || (d.categorias || []).includes('cafe') },
-  { id: 'musica', es: 'Música', en: 'Music', figura: 'circulo', color: C.amarillo, pasa: (d) => ['musica', 'envivo'].includes(d.categoria) || (d.categorias || []).some((c) => c === 'musica' || c === 'envivo') },
+  ...CATEGORIAS.filter((c) => c.id !== 'todo').map((c, k) => ({
+    id: c.id, es: c.texto, en: c.texto, figura: FIGURAS_FILTRO[k % 4], color: COLORES_FILTRO[k % 4], categoria: c.id,
+    pasa: (d) => d.categoria === c.id,
+  })),
   { id: 'grupal', es: 'Grupales', en: 'Group', figura: 'triangulo', color: C.negro, pasa: (d) => d.tipo === 'grupal' },
 ];
 export function filtrar(drops, id) {
   const f = FILTROS.find((x) => x.id === id) || FILTROS[0];
   return drops.filter(f.pasa);
 }
+// ¿Este local (sin drop) se ve con el filtro elegido?
+export function localPasa(l, id) {
+  const f = FILTROS.find((x) => x.id === id) || FILTROS[0];
+  if (!f.categoria) return id === 'todo';
+  return l.categoria === f.categoria;
+}
 
-// Chips de filtro bajo los barrios
-export function FiltrosMapa({ drops, filtro, alElegir, arriba = 60 }) {
+// Chips de filtro bajo los barrios: solo las categorías que hay en la zona (por drops o por locales cerca)
+export function FiltrosMapa({ drops, filtro, alElegir, arriba = 60, locales = [], pos = null }) {
   const { t } = useIdioma();
+  const cerca = (l) => !pos || !l.punto || Math.hypot((l.punto.lat - pos.lat) * 111320, (l.punto.lng - pos.lng) * 93000) <= 2500;
+  const catsZona = new Set([...drops.map((d) => d.categoria), ...locales.filter(cerca).map((l) => l.categoria)].filter(Boolean));
+  const cuenta = (f) => filtrar(drops, f.id).length;
+  const chips = FILTROS.filter((f) => f.id === 'todo' || f.id === filtro || (f.categoria ? catsZona.has(f.categoria) : cuenta(f) > 0))
+    // primero las que tienen drops ahora
+    .sort((a, b) => (a.id === 'todo' ? -1 : b.id === 'todo' ? 1 : (cuenta(b) > 0) - (cuenta(a) > 0)));
   return (
     <View style={{ position: 'absolute', top: arriba, left: 0, right: 0, zIndex: 900 }} pointerEvents="box-none">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }}>
-        {FILTROS.map((f) => {
+        {chips.map((f) => {
           const activo = filtro === f.id;
-          const n = filtrar(drops, f.id).length;
-          if (f.id !== 'todo' && !n) return null;
+          const n = cuenta(f);
           return (
             <Pressable key={f.id} onPress={() => alElegir(f.id)} accessibilityRole="button" accessibilityState={{ selected: activo }}
               style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: R(16), borderWidth: 2.5, borderColor: C.borde, backgroundColor: activo ? C.amarillo : C.papel, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               {f.figura ? <Figura forma={f.figura} color={f.color} tam={11} /> : null}
-              <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.negro }}>{t(f.es, f.en)}{f.id === 'todo' ? ` · ${n}` : ''}</Text>
+              <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.negro }}>{t(f.es, f.en)}{n ? ` · ${n}` : ''}</Text>
             </Pressable>
           );
         })}
