@@ -40,7 +40,7 @@ export const ESTILO = [
 ];
 
 // Mapa en el teléfono (Apple Maps / Google Maps). En la web se usa Mapa.web.js
-export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null }) {
+export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null }) {
   const [ruta, setRuta] = useState(null);
   const [siguiendo, setSiguiendo] = useState(true);
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
@@ -114,8 +114,8 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
             }
             return (
               <Marker key={'l' + l.id + '-' + escala} coordinate={{ latitude: p.lat, longitude: p.lng }} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false} zIndex={d ? 500 : 0}
-                title={d ? undefined : l.nombre} description={d ? undefined : `${textoCategoria(l.categoria)} · sin drop ahora`}
-                onPress={d ? () => setSel(d) : undefined} accessibilityLabel={d ? `${d.local_nombre}, ${cuadras(d.cuadras)}` : l.nombre}>
+                title={d || alAbrirLocal ? undefined : l.nombre} description={d || alAbrirLocal ? undefined : `${textoCategoria(l.categoria)} · sin drop ahora`}
+                onPress={alAbrirLocal ? () => alAbrirLocal(l.id) : d ? () => setSel(d) : undefined} accessibilityLabel={d ? `${d.local_nombre}, ${cuadras(d.cuadras)}` : l.nombre}>
                 <LaminaPin l={l} d={d} escala={escala} />
               </Marker>
             );

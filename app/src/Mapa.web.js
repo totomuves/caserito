@@ -106,7 +106,7 @@ function conYoAbajo(m, ll, z, rumbo, tapado) {
   return m.unproject(p, z);
 }
 
-export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null }) {
+export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null }) {
   const capaRuta = useRef(null);
   const seguir = useRef(true);
   // Brújula: el mapa gira con el teléfono (modo caminar: te sigue y no se arrastra)
@@ -307,7 +307,9 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
       }
       const tintinea = !!(d && yo && Math.hypot((p.lat - yo.lat) * 111320, (p.lng - yo.lng) * 93000) <= 20);
       const mk = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: laminaPinHtml(l, d, tintinea), ...tamLamina(d) }), title: l.nombre, keyboard: true, zIndexOffset: d ? (tintinea ? 900 : 500) : 0 });
-      if (d) mk.on('click', () => setSel(d));
+      // Tocar la lámina abre la ficha del local (la flecha vuelve al mapa)
+      if (alAbrirLocal) mk.on('click', () => alAbrirLocal(l.id));
+      else if (d) mk.on('click', () => setSel(d));
       else mk.bindPopup(`<b>${escapar(l.nombre)}</b><br>${escapar(textoCategoria(l.categoria))}${l.producto_estrella ? ' · ★ ' + escapar(l.producto_estrella) : ''}<br><span style="color:#4A4A4A">Sin drop ahora</span>`);
       mk.addTo(capa.current);
       items.push({ marker: mk, latlng: L.latLng(p.lat, p.lng) });

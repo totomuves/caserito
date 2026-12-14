@@ -18,7 +18,7 @@ import { supabase, explicar, esDeRed } from './src/supabase';
 import { C, F, BARRIO_ITALIA, R, tieneCategoria } from './src/tema';
 import { IdiomaProvider, useIdioma } from './src/idioma';
 import Inicio from './src/Inicio';
-import Locales from './src/Locales';
+import Locales, { FichaLocal } from './src/Locales';
 import Mapa from './src/Mapa';
 import Album from './src/Album';
 import Drop from './src/Drop';
@@ -64,6 +64,7 @@ function Caserito() {
   const [fuentes, errorFuentes] = useFonts({ LuckiestGuy_400Regular, Jost_700Bold, Jost_800ExtraBold, Anton_400Regular, ArchivoNarrow_700Bold, Gelasio_400Regular, Archivo_400Regular, Archivo_600SemiBold, Archivo_800ExtraBold });
   const [usuario, setUsuario] = useState(null);
   const [pos, setPos] = useState(null);
+  const [fichaLocal, setFichaLocal] = useState(null); // local abierto desde el Mapa; la flecha vuelve al Mapa
   const [dropsTodos, setDrops] = useState([]);
   // Drops de alcohol ("Tomar") solo para mayores de 18: se pregunta una vez (Ley 21.363, nada de publicidad de alcohol a menores)
   const [mayor, setMayorState] = useState(null); // null = no ha respondido · 'si' · 'no'
@@ -401,6 +402,9 @@ function Caserito() {
             <Cargando fuente={F.negrita} texto={t('Buscando drops cerca…', 'Buscando drops cerca… · Finding drops')} />
           ) : dropAbierto ? (
             <Drop drop={dropAbierto} usuario={usuario} siguiendo={seguidos.has(dropAbierto.local_id)} alSeguir={alternarSeguir} alCerrar={() => { setAbierto(null); cargar(); }} alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); setPestana('inicio'); }} />
+          ) : fichaLocal ? (
+            <FichaLocal localId={fichaLocal} usuario={usuario} pos={pos} drops={dropsDelMapa} lugares={lugares} alVolver={() => setFichaLocal(null)} alAbrir={abrir}
+              alAbrirLugar={(g) => { setFichaLocal(null); setLugarAbierto(g); }} alComoLlegar={(d) => { setFichaLocal(null); setDestino(d); }} />
           ) : lugarAbierto ? (
             <Plano lugar={lugarAbierto} drops={drops} alAbrir={abrir} alCerrar={() => setLugarAbierto(null)} />
           ) : pestana === 'ayuda' ? (
@@ -416,7 +420,7 @@ function Caserito() {
           ) : pestana === 'tu' ? (
             <Cuenta key={usuario.id} usuario={usuario} alAyuda={() => setPestana('ayuda')} radio={radio} alCambiarRadio={setRadio} />
           ) : pestana === 'mapa' ? (
-            <Mapa drops={dropsDelMapa} pos={visita ? { lat: visita.lat, lng: visita.lng } : lejos ? (centroLejos || { ...BARRIO_ITALIA }) : pos} yo={pos && !pos.aprox ? pos : null} alAbrir={abrir} barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegarMapa={setDestino} />
+            <Mapa drops={dropsDelMapa} pos={visita ? { lat: visita.lat, lng: visita.lng } : lejos ? (centroLejos || { ...BARRIO_ITALIA }) : pos} yo={pos && !pos.aprox ? pos : null} alAbrir={abrir} barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegarMapa={setDestino} alAbrirLocal={setFichaLocal} />
           ) : (
             <Album usuario={usuario} alIrAlMapa={() => setPestana('mapa')} barrios={barrios} barrioInicial={(visita || barrioDe(pos, barrios).barrio || {}).id} />
           )}
@@ -425,11 +429,11 @@ function Caserito() {
           {entrega && !dropAbierto ? <Entrega drop={entrega} t={t} alAbrir={() => { setAbierto(entrega.drop_id); setEntrega(null); }} alCerrar={() => setEntrega(null)} /> : null}
           {!dropAbierto && (
             <View style={{ position: 'absolute', left: 12, right: 12, bottom: 14, height: 64, backgroundColor: C.papel, borderWidth: estilo === 'moderno' ? 1 : 3, borderColor: C.borde, borderRadius: R(22), overflow: 'hidden', flexDirection: 'row', zIndex: 5000, elevation: 20, shadowColor: C.sombra, shadowOffset: estilo === 'moderno' ? { width: 0, height: 6 } : { width: 5, height: 5 }, shadowOpacity: 1, shadowRadius: estilo === 'moderno' ? 14 : 0 }}>
-              <Tab id="inicio" texto={t("Inicio", "Inicio")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="cuadrado" fondo={C.amarillo} />
-              <Tab id="mapa" texto={t("Mapa", "Map")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="circulo" fondo={C.rojo} />
-              <Tab id="locales" texto={t("Locales", "Places")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="rombo" fondo={C.amarillo} />
-              <Tab id="album" texto={t("Álbum", "Álbum")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="triangulo" fondo={C.azul} />
-              <Tab id="tu" texto={t("Tú", "Tú")} actual={pestana} setear={(p) => { setLugarAbierto(null); setPestana(p); }} figura="cuarto" fondo={C.negro} />
+              <Tab id="inicio" texto={t("Inicio", "Inicio")} actual={pestana} setear={(p) => { setLugarAbierto(null); setFichaLocal(null); setPestana(p); }} figura="cuadrado" fondo={C.amarillo} />
+              <Tab id="mapa" texto={t("Mapa", "Map")} actual={pestana} setear={(p) => { setLugarAbierto(null); setFichaLocal(null); setPestana(p); }} figura="circulo" fondo={C.rojo} />
+              <Tab id="locales" texto={t("Locales", "Places")} actual={pestana} setear={(p) => { setLugarAbierto(null); setFichaLocal(null); setPestana(p); }} figura="rombo" fondo={C.amarillo} />
+              <Tab id="album" texto={t("Álbum", "Álbum")} actual={pestana} setear={(p) => { setLugarAbierto(null); setFichaLocal(null); setPestana(p); }} figura="triangulo" fondo={C.azul} />
+              <Tab id="tu" texto={t("Tú", "Tú")} actual={pestana} setear={(p) => { setLugarAbierto(null); setFichaLocal(null); setPestana(p); }} figura="cuarto" fondo={C.negro} />
             </View>
           )}
         </View>

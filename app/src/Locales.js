@@ -157,6 +157,23 @@ export default function Locales({ usuario, pos, drops = [], barrios = [], lugare
   );
 }
 
+// Ficha de un local abierta desde otra pantalla (ej. tocando su lámina en el Mapa)
+export function FichaLocal({ localId, usuario, pos, drops = [], lugares = [], alVolver, alAbrir, alComoLlegar, alAbrirLugar }) {
+  const { t } = useIdioma();
+  const [l, setL] = useState(null);
+  const [nota, setNota] = useState(null);
+  useEffect(() => {
+    supabase.from('locales').select('id, nombre, categoria, categorias, ubicacion, logo_url, direccion, barrio_id, piso_id').eq('id', localId).maybeSingle()
+      .then(({ data }) => { if (data) setL({ ...data, punto: leerPunto(data.ubicacion) }); });
+    supabase.from('calificaciones').select('promedio, cantidad').eq('local_id', localId).maybeSingle()
+      .then(({ data }) => setNota(data ? { promedio: Number(data.promedio), cantidad: Number(data.cantidad) } : null));
+  }, [localId]);
+  if (!l) return <View style={{ flex: 1 }} />;
+  const drop = drops.find((d) => d.local_id === localId);
+  const m = pos && !pos.aprox && l.punto ? metros(pos, l.punto) : null;
+  return <Ficha local={l} usuario={usuario} nota={nota} drop={drop} metrosA={m} lugares={lugares} t={t} alVolver={alVolver} alAbrir={alAbrir} alComoLlegar={alComoLlegar} alAbrirLugar={alAbrirLugar} />;
+}
+
 function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, alAbrir, alComoLlegar, alAbrirLugar }) {
   const [resenas, setResenas] = useState(null);
   const [puedo, setPuedo] = useState(false);
