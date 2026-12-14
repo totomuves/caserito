@@ -582,7 +582,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const sinRepetir = (lista, max = 10) => { const l = lista.filter((d) => !usados.has(d.drop_id)).slice(0, max); l.forEach((d) => usados.add(d.drop_id)); return l; };
   const ordenPorPuntos = {}; paraTi.forEach((x, k) => { ordenPorPuntos[x.d.drop_id] = k; });
   const ordenar = (lista) => lista.slice().sort((a, b) => (ordenPorPuntos[a.drop_id] ?? 999) - (ordenPorPuntos[b.drop_id] ?? 999));
-  const cerca2 = todosDrops; // toda la ciudad: una buena sugerencia puede estar en otro barrio
+  const cerca2 = visibles; // solo lo de tu zona; lo de otros barrios va en sus propias filas (En Barrio Italia…)
   const filasExtra = [];
   const delMomento = ordenar(cerca2.filter((d) => momento.ancla.some((c) => tieneCategoria(d, c))));
   if (delMomento.length >= 2) filasExtra.push({ id: 'momento', titulo: t(`Para tu ${momento.nombre}`, `For your ${momento.nombre}`), lista: sinRepetir(delMomento), etiqueta: (d) => porqueDe[d.drop_id] || cuad(d.cuadras) });
