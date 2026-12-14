@@ -219,7 +219,6 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     puntos.forEach(({ l, p }) => {
       const d = dropDe[l.id];
       const tintinea = !!(d && yo && Math.hypot((p.lat - yo.lat) * 111320, (p.lng - yo.lng) * 93000) <= 20);
-      if (tintinea && !vibrados.current.has(d.drop_id)) { vibrados.current.add(d.drop_id); try { navigator.vibrate && navigator.vibrate([120, 80, 120, 80, 200]); } catch (e) { /* sin vibración */ } }
       const mk = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: laminaPinHtml(l, d, tintinea), ...tamLamina(d) }), zIndexOffset: d ? (tintinea ? 900 : 500) : 0 })
         .on('click', () => (d ? alAbrir(d) : alVerMapa())).addTo(g);
       items.push({ marker: mk, latlng: L.latLng(p.lat, p.lng) });

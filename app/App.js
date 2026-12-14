@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, Vibration, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
@@ -23,7 +23,7 @@ import Mapa from './src/Mapa';
 import Album from './src/Album';
 import Drop from './src/Drop';
 import Plano from './src/Plano';
-import { useLugares } from './src/MapaComun';
+import { useLugares, useCoordenadas } from './src/MapaComun';
 import Ayuda from './src/Ayuda';
 import Cuenta from './src/Cuenta';
 import { barrioDe } from './src/barrios';
@@ -214,6 +214,24 @@ function Caserito() {
     const t = setInterval(traer, 60000);
     return () => { vivo = false; clearInterval(t); };
   }, [usuario, posBusqueda && Math.round(posBusqueda.lat * 100), posBusqueda && Math.round(posBusqueda.lng * 100)]);
+  // En la puerta: a 30 m o menos de un local con drop, el teléfono vibra (una vez por drop), estés en la pestaña que estés
+  const coordsPuerta = useCoordenadas(drops);
+  const vibrados = useRef(new Set());
+  useEffect(() => {
+    if (!pos || pos.aprox) return;
+    drops.forEach((d) => {
+      const p = coordsPuerta[d.local_id];
+      if (!p || vibrados.current.has(d.drop_id)) return;
+      const m = Math.hypot((p.lat - pos.lat) * 111320, (p.lng - pos.lng) * 93000);
+      if (m <= 30) {
+        vibrados.current.add(d.drop_id);
+        try {
+          if (Platform.OS === 'web') { if (navigator.vibrate) navigator.vibrate([150, 80, 150, 80, 300]); }
+          else Vibration.vibrate([0, 150, 80, 150, 80, 300]);
+        } catch (e) { /* sin vibración */ }
+      }
+    });
+  }, [pos && pos.lat, pos && pos.lng, drops, coordsPuerta]);
   const dropsDelMapa = React.useMemo(() => { const m = new Map(dropsMapa.map((d) => [d.drop_id, d])); drops.forEach((d) => m.set(d.drop_id, d)); return [...m.values()]; }, [dropsMapa, drops]);
   const turno = useRef(0);
   const dropsRef = useRef([]);

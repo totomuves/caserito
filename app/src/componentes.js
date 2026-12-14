@@ -252,7 +252,6 @@ export function Tintineo({ activo, children, style }) {
   const giro = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
     if (!activo) { giro.setValue(0); return; }
-    try { Vibration.vibrate([0, 120, 80, 120, 80, 200]); } catch (e) { /* sin vibración */ }
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(giro, { toValue: 1, duration: 90, useNativeDriver: true }),
       Animated.timing(giro, { toValue: -1, duration: 140, useNativeDriver: true }),

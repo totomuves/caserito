@@ -450,8 +450,10 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     </View>
   ) : null;
   // Varias filas que se deslizan: la mejor de la ciudad (aunque quede en otro barrio), las más cerca, para ti y las que se acaban
+  const enLaPuerta = (d) => { const p = coords[d.local_id]; return !!(p && pos && !pos.aprox && Math.hypot((p.lat - pos.lat) * 111320, (p.lng - pos.lng) * 93000) <= 30); };
   const tarjetaFila = (d, k, etiqueta, destacada) => (
-    <Pressable key={d.drop_id} onPress={() => elegirDrop(d)} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}
+    <Tintineo key={d.drop_id} activo={enLaPuerta(d)}>
+    <Pressable onPress={() => elegirDrop(d)} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}
       style={{ width: 168, backgroundColor: destacada && k === 0 ? C.amarillo : '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: destacada && k === 0 ? C.negro : C.borde, overflow: 'hidden' }}>
       <View style={{ height: 92, alignItems: 'center', justifyContent: 'center', backgroundColor: C.crema, overflow: 'hidden' }}>
         <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={168} alto={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url ? 92 : 168} borde={false} imagen={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url} />
@@ -469,6 +471,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         </View>
       </View>
     </Pressable>
+    </Tintineo>
   );
   const fila = (id, titulo, lista, etiqueta, destacada = false, accion = null) => (lista.length ? (
     <View key={id} style={{ paddingTop: 14 }}>
@@ -511,7 +514,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     <Destacado lista={heroLista} render={(d, k) => {
       const a = ahorro(d);
       return (
-        <View style={{ marginHorizontal: 14, marginTop: 6, borderRadius: R(24), overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.negro }}>
+        <Tintineo activo={enLaPuerta(d)} style={{ marginHorizontal: 14, marginTop: 6 }}>
+        <View style={{ borderRadius: R(24), overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.negro }}>
           <Pressable onPress={() => elegirDrop(d)} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}>
             <View style={{ height: 168, backgroundColor: COLORES_HERO[k % 3], overflow: 'hidden' }}>
               {d.tipo !== 'sorpresa' && d.foto_url ? (
@@ -558,6 +562,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
             </View>
           ) : null}
         </View>
+        </Tintineo>
       );
     }} />
   );
