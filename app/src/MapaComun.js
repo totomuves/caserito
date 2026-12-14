@@ -285,7 +285,9 @@ export function useLugares() {
 // El patio o mall donde estás parado (o null)
 export function lugarDe(pos, lugares) {
   if (!pos || pos.aprox || !lugares || !lugares.length) return null;
-  const dentro = lugares.filter((g) => metrosEntre(pos, g) <= (g.radio_m || 60));
+  // Con GPS impreciso (±40 m o más) no se puede saber si estás adentro: mejor no adivinar
+  if (pos.precision && pos.precision > 40) return null;
+  const dentro = lugares.filter((g) => metrosEntre(pos, g) <= Math.min(g.radio_m || 60, 120));
   return dentro.sort((a, b) => metrosEntre(pos, a) - metrosEntre(pos, b))[0] || null;
 }
 function metrosEntre(a, b) {

@@ -155,7 +155,6 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   }, [usuario && usuario.id, idsDrops]);
   // Lo que la app aprende de ti: categorías que abres, a las que vas y donde canjeas (pesa más con el tiempo)
   const [momentoId, setMomentoId] = useState(null);
-  const [lugarCerrado, setLugarCerrado] = useState(null);
   // Si elegiste una categoría (ej. Diseño) y en esta zona ya no hay drops de ella, vuelve a "Todos" (si no, el Inicio queda vacío)
   useEffect(() => {
     if (filtro === 'todo' || filtro.startsWith('m:')) return;
@@ -869,24 +868,13 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   // ¿Estás dentro de un patio o mall? Se muestra su plano en vez del mapa de calles
   const enLugar = visita ? null : lugarDe(pos, lugares);
   if (enLugar) marcarVisitado(enLugar.id);
-  // Si estás dentro de un patio o mall aparece su plano; se puede cerrar (queda un botón chico para volver a verlo)
-  const bloqueLugar = enLugar ? (lugarCerrado === enLugar.id ? (
+  // Si estás en un patio o mall CON drops, solo aparece un botón chico; el plano se abre al tocarlo (nunca solo)
+  const bloqueLugar = enLugar && dropsEnLugar(enLugar) > 0 ? (
     <Pressable onPress={() => alAbrirLugar(enLugar)} accessibilityRole="button"
       style={{ alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 10, minHeight: 36, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.negro, justifyContent: 'center' }}>
-      <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF' }}>🏬 {enLugar.nombre} · {t('Ver plano', 'Floor plan')} →</Text>
+      <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF' }}>🏬 {t(`Estás en ${enLugar.nombre}`, `At ${enLugar.nombre}`)} · {t('Ver plano', 'Floor plan')} →</Text>
     </Pressable>
-  ) : (
-    <View style={{ marginHorizontal: 16, marginTop: 14, gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ fontFamily: F.negrita, fontSize: 12, letterSpacing: 1.2, color: C.gris, flexShrink: 1 }}>{t(`ESTÁS EN ${enLugar.nombre.toUpperCase()}`, `YOU'RE AT ${enLugar.nombre.toUpperCase()}`)}</Text>
-        <Pressable onPress={() => setLugarCerrado(enLugar.id)} accessibilityRole="button" accessibilityLabel={t('Cerrar el plano', 'Close floor plan')} hitSlop={10}
-          style={{ minHeight: 32, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: F.negrita, fontSize: 13 }}>✕ {t('Cerrar', 'Close')}</Text>
-        </Pressable>
-      </View>
-      <Seguro><PlanoLugar lugar={enLugar} drops={drops} alAbrir={alAbrir} compacto alVerTodo={() => alAbrirLugar(enLugar)} /></Seguro>
-    </View>
-  )) : null;
+  ) : null;
   const bloqueBarrios = (
     <>
       <SelectorBarrios barrios={barrios} vista={visita} alElegir={alVisitar} flotante={false} titulo={t('¿A qué barrio vas?', '¿A qué barrio vas? Pick a barrio')} />
