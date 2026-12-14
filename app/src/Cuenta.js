@@ -12,7 +12,13 @@ const campo = { minHeight: 48, borderWidth: 2, borderColor: C.borde, borderRadiu
 const tarjeta = { marginHorizontal: 16, backgroundColor: C.papel, borderWidth: 2.5, borderColor: C.borde, borderRadius: R(16), padding: 16, gap: 10 };
 const correoValido = (c) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.trim());
 
-export default function Cuenta({ usuario, alAyuda }) {
+// Qué tan lejos es "cerca" para ti (en cuadras): define qué drops ves y cuáles te avisan
+const DISTANCIAS = [
+  { m: 200, es: '2 cuadras', en: '2 blocks' }, { m: 500, es: '5 cuadras', en: '5 blocks' },
+  { m: 1000, es: '10 cuadras', en: '10 blocks' }, { m: 3000, es: '30 cuadras', en: '30 blocks' },
+];
+
+export default function Cuenta({ usuario, alAyuda, radio = 3000, alCambiarRadio = () => {} }) {
   const { t, tur, setTur } = useIdioma();
   const anonimo = !!usuario.is_anonymous || !usuario.email;
   const [apodo, setApodo] = useState('');
@@ -53,6 +59,23 @@ export default function Cuenta({ usuario, alAyuda }) {
       </View>
 
       {anonimo ? <CrearCuenta laminas={laminas} apodo={apodo} /> : <MiCuenta usuario={usuario} />}
+
+      <View style={tarjeta}>
+        <Text style={{ ...letrista, fontSize: 18 }}>{t('¿QUÉ ES CERCA PARA TI?', 'HOW FAR IS NEAR?')}</Text>
+        <Text style={{ fontFamily: F.normal, fontSize: 14 }}>{t('Te mostramos los drops hasta esta distancia caminando.', 'We show drops up to this walking distance.')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {DISTANCIAS.map((x) => {
+            const activo = radio === x.m;
+            return (
+              <Pressable key={x.m} onPress={() => alCambiarRadio(x.m)} accessibilityRole="button" accessibilityState={{ selected: activo }}
+                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: R(16), borderWidth: 2, borderColor: C.borde, backgroundColor: activo ? C.negro : '#FFFFFF', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 14, color: activo ? C.amarillo : C.negro }}>{t(x.es, x.en)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={{ fontFamily: F.normal, fontSize: 12, color: C.gris }}>{t('1 cuadra ≈ 100 m · 10 cuadras ≈ 12 min a pie', '1 block ≈ 100 m')}</Text>
+      </View>
 
       <View style={tarjeta}>
         <Text style={{ ...letrista, fontSize: 18 }}>{t('IDIOMA', "IDIOMA · LANGUAGE")}</Text>
