@@ -186,23 +186,26 @@ function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, a
 
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
-      <View style={{ height: 170, backgroundColor: C.amarillo, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Parte amarilla: nombre, nota y dirección */}
+      <View style={{ backgroundColor: C.amarillo, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 20, gap: 4 }}>
         <Pressable onPress={alVolver} accessibilityRole="button" accessibilityLabel={t('Volver', 'Back')}
-          style={{ position: 'absolute', left: 14, top: 14, width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+          style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
           <Text style={{ fontFamily: F.negrita, fontSize: 18 }}>←</Text>
         </Pressable>
-        <View style={{ width: 104, height: 128, borderRadius: 12, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
-          <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={104} alto={128} borde={false} imagen={l.logo_url} />
+        <Text style={{ fontFamily: F.negrita, fontSize: 30, lineHeight: 32, letterSpacing: -1 }}>{l.nombre}</Text>
+        <Text style={{ fontFamily: F.media, fontSize: 14, color: C.negro }}>
+          {nota ? <><Estrellas valor={nota.promedio} tam={14} /> {String(nota.promedio).replace('.', ',')} · {nota.cantidad} {t('reseñas', 'reviews')} · </> : ''}{textoCategoria(l.categoria)}
+        </Text>
+        {l.direccion ? <Text style={{ fontFamily: F.negrita, fontSize: 14, color: C.negro }}>📍 {l.direccion}</Text> : null}
+      </View>
+      {/* Parte blanca: la lámina grande */}
+      <View style={{ alignItems: 'center', paddingTop: 22, paddingBottom: 6 }}>
+        <View style={{ width: 230, height: 300, borderRadius: 16, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: C.negro, alignItems: 'center', justifyContent: 'center',
+          shadowColor: '#111111', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 8, height: 8 }, elevation: 6, transform: [{ rotate: '-2deg' }] }}>
+          <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={230} alto={300} borde={false} imagen={l.logo_url} />
         </View>
       </View>
       <View style={{ paddingHorizontal: 18, paddingTop: 14, gap: 10 }}>
-        <View>
-          <Text style={{ fontFamily: F.negrita, fontSize: 26, letterSpacing: -0.8 }}>{l.nombre}</Text>
-          <Text style={{ fontFamily: F.media, fontSize: 13, color: C.gris }}>
-            {nota ? <><Estrellas valor={nota.promedio} /> {String(nota.promedio).replace('.', ',')} · {nota.cantidad} {t('reseñas', 'reviews')} · </> : ''}{textoCategoria(l.categoria)}
-          </Text>
-          {l.direccion ? <Text style={{ fontFamily: F.media, fontSize: 13, color: C.gris }}>{l.direccion}</Text> : null}
-        </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, borderRadius: 16, padding: 10 }}>
             <Text style={{ fontFamily: F.media, fontSize: 11, color: C.gris }}>{t('Estás a', 'You are')}</Text>
