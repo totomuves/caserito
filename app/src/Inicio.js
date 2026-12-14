@@ -241,7 +241,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const ahorro = (d) => { const n = normales[d.drop_id]; return n && d.precio != null && n > d.precio ? Math.round(((n - d.precio) / n) * 100) : 0; };
   // La carta: manda el drop (qué tan bueno es, si te gusta, si lo sigues, si se acaba); la distancia pesa poco
   // (caminar 400 m más vale lo mismo que 10% de descuento)
-  const paraTi = visibles.filter((d) => !d.lejos_marca).map((d) => {
+  // Si no hay nada cerca, igual se muestran los del barrio más cercano con drops (vienen marcados 'lejos')
+  const paraTi = visibles.map((d) => {
     const min = minutosQuedan(d);
     const sigo = !!(seguidos && seguidos.has(d.local_id));
     const gusta = activos.some((c) => tieneCategoria(d, c));
@@ -427,7 +428,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     </View>
   );
   // Las 5 mejores: el descuento más grande (precio drop vs precio normal); sin precio normal, el más barato
-  const mejores = visibles.filter((d) => !d.lejos_marca && (ahorro(d) > 0 || d.precio != null))
+  const mejores = visibles.filter((d) => ahorro(d) > 0 || d.precio != null)
     .slice().sort((a, b) => ahorro(b) - ahorro(a) || (a.precio ?? 1e9) - (b.precio ?? 1e9)).slice(0, 5);
   const bloqueMejores = mejores.length >= 2 ? (
     <View style={{ paddingTop: 14 }}>
@@ -488,9 +489,9 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const enFiltro = (d) => filtro === 'todo' || tieneCategoria(d, filtro);
   const ciudad = todosDrops.filter(enFiltro);
   const filaMejores = ciudad.filter((d) => ahorro(d) > 0 || d.precio != null).slice().sort((a, b) => ahorro(b) - ahorro(a) || (a.precio ?? 1e9) - (b.precio ?? 1e9)).slice(0, 8);
-  const filaCerca = visibles.filter((d) => !d.lejos_marca).slice(0, 10);
+  const filaCerca = visibles.slice(0, 10);
   const filaParaTi = paraTi.filter((x) => x.porque !== cuad(x.d.cuadras)).map((x) => x.d).slice(0, 10);
-  const filaSeAcaban = visibles.filter((d) => !d.lejos_marca && minutosQuedan(d) <= 90).slice().sort((a, b) => minutosQuedan(a) - minutosQuedan(b)).slice(0, 10);
+  const filaSeAcaban = visibles.filter((d) => minutosQuedan(d) <= 90).slice().sort((a, b) => minutosQuedan(a) - minutosQuedan(b)).slice(0, 10);
   const fuego = (d) => { const x = populares[d.drop_id]; return x ? x.canjes * 2 + x.pedidos : 0; };
   const filaPopulares = ciudad.filter((d) => fuego(d) > 0).slice().sort((a, b) => fuego(b) - fuego(a)).slice(0, 10);
   const porqueDe = {}; paraTi.forEach((x) => { porqueDe[x.d.drop_id] = x.porque; });
@@ -575,7 +576,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   );
   const enHero = new Set(heroLista.map((d) => d.drop_id));
   const filaParaTiSimple = paraTi.filter((x) => !enHero.has(x.d.drop_id)).map((x) => x.d).slice(0, 10);
-  const filaCercaSimple = visibles.filter((d) => !d.lejos_marca).slice(0, 10);
+  const filaCercaSimple = visibles.slice(0, 10);
   // Más sugerencias: para el momento, de los locales que sigues, por tipo de comida que te gusta y por categoría
   const usados = new Set([...enHero]);
   const sinRepetir = (lista, max = 10) => { const l = lista.filter((d) => !usados.has(d.drop_id)).slice(0, max); l.forEach((d) => usados.add(d.drop_id)); return l; };
@@ -603,7 +604,9 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   // Drops de otros barrios: una fila por barrio (los que tienen más drops primero), con atajo para ir a verlo
   const actualId = (visita && visita.id) || (b && b.id);
   const gruposBarrio = {};
+  const yaEnInicio = new Set(drops.map((d) => d.drop_id));
   todosDrops.forEach((d) => {
+    if (yaEnInicio.has(d.drop_id)) return;
     const p = coords[d.local_id];
     if (!p) return;
     const bb = barrioDe(p, barrios);
@@ -871,7 +874,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
           {vacioSimple}
           {fila('parati', t('Para ti', 'For you'), filaParaTiSimple, (d) => porqueDe[d.drop_id] || cuad(d.cuadras))}
           {bloqueExtras}
-          {fila('cerca', t('A pasos de ti', 'Steps away'), filaCercaSimple, (d) => cuad(d.cuadras))}
+          {fila('cerca', lejos ? t('Lo más cercano', 'Closest') : t('A pasos de ti', 'Steps away'), filaCercaSimple, (d) => cuad(d.cuadras))}
           {filaLugares}
           {bloqueOtrosBarrios}
             </>
