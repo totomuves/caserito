@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { C, F, letrista, CATEGORIAS, textoCategoria, tieneCategoria, precio, cuadras, R, ESTILO, sobrio, fondoBanner, tintaBanner, acentoBanner, bannerClaro } from './tema';
@@ -57,17 +57,48 @@ function Reloj({ hasta, style }) {
   return <Text style={style}>⏱ {txt}</Text>;
 }
 
-// El drop destacado: va pasando entre los mejores cada 4,5 segundos
+// El drop destacado: va pasando entre los mejores cada 4,5 segundos, con un cambio que se nota
+// (el nuevo entra deslizándose y creciendo) y una barra que muestra cuándo viene el siguiente
+const CADA = 4500;
 function Destacado({ lista, render }) {
   const [k, setK] = useState(0);
+  const entrada = React.useRef(new Animated.Value(1)).current;
+  const avance = React.useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (lista.length < 2) return undefined;
-    const id = setInterval(() => setK((x) => x + 1), 4500);
+    const id = setInterval(() => setK((x) => x + 1), CADA);
     return () => clearInterval(id);
   }, [lista.length]);
+  useEffect(() => {
+    entrada.setValue(0);
+    Animated.spring(entrada, { toValue: 1, friction: 7, tension: 60, useNativeDriver: true }).start();
+    avance.setValue(0);
+    if (lista.length > 1) Animated.timing(avance, { toValue: 1, duration: CADA, easing: Easing.linear, useNativeDriver: false }).start();
+  }, [k, lista.length]);
   if (!lista.length) return null;
   const i = k % lista.length;
-  return render(lista[i], i);
+  const estilo = {
+    opacity: entrada.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }),
+    transform: [
+      { translateX: entrada.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) },
+      { scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
+      { rotate: entrada.interpolate({ inputRange: [0, 1], outputRange: ['2deg', '0deg'] }) },
+    ],
+  };
+  return (
+    <View>
+      <Animated.View style={estilo}>{render(lista[i], i)}</Animated.View>
+      {lista.length > 1 ? (
+        <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', paddingTop: 10 }}>
+          {lista.map((x, j) => (
+            <View key={x.drop_id} style={{ width: j === i ? 34 : 8, height: 6, borderRadius: 3, backgroundColor: '#D9D3C7', overflow: 'hidden' }}>
+              {j === i ? <Animated.View style={{ height: 6, backgroundColor: C.negro, width: avance.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} /> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, alAyuda, avisos, avisoMotivo, alPrenderAvisos, alCerrarAvisos, avisoQr, alCerrarAvisoQr, barrioActual, barrioLejos, barrios = [], visita = null, alVisitar = () => {}, pos = null, alVerMapa = () => {}, lugares = [], alAbrirLugar = () => {}, dropsMapa = null, diag = {}, alRecargar = () => {}, radio = 3000, alCambiarRadio = () => {}, alComoLlegar = null, destino = null, alCerrarRuta = () => {}, alVerAlbum = () => {}, seguidos = null, preguntaMayor = false, alResponderMayor = () => {} }) {
@@ -564,11 +595,6 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
             </Pressable>
             <Reloj hasta={d.termina_at} style={{ fontFamily: F.negrita, fontSize: 15 }} />
           </View>
-          {heroLista.length > 1 ? (
-            <View style={{ flexDirection: 'row', gap: 4, justifyContent: 'center', paddingBottom: 10 }}>
-              {heroLista.map((x, j) => <View key={x.drop_id} style={{ width: j === k ? 16 : 6, height: 4, borderRadius: 2, backgroundColor: j === k ? C.negro : '#C9C4BA' }} />)}
-            </View>
-          ) : null}
         </View>
         </Tintineo>
       );
