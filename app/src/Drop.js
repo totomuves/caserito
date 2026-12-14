@@ -127,9 +127,12 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
         {mio === undefined ? null : !mio ? (
           <Boton texto={t("Me sumo", "Me sumo · Join")} grande fondo={C.amarillo} color={C.negro} onPress={sumarme} style={{ marginTop: 6 }} />
         ) : mio.canjeado_at ? (
-          <View style={{ backgroundColor: C.azul, borderRadius: R(16), padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Figura forma="circulo" color={C.amarillo} tam={22} />
-            <Text style={{ fontFamily: F.negrita, color: '#FFFFFF', fontSize: 15, flex: 1 }}>{t('¡Canjeado! Ganaste la lámina de este local.', "¡Canjeado! Ganaste la lámina de este local for your álbum.")}</Text>
+          <View style={{ backgroundColor: C.azul, borderRadius: R(16), padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            {/* La lámina que se gana es la del LOCAL (la misma del álbum), nunca la foto del drop */}
+            <View style={{ width: 72, height: 94, borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: C.amarillo, transform: [{ rotate: '-4deg' }], alignItems: 'center', justifyContent: 'center' }}>
+              <ArteLocal id={drop.local_id} categoria={drop.categoria} pista={drop.local_nombre} ancho={72} alto={94} borde={false} imagen={drop.lamina_url} />
+            </View>
+            <Text style={{ fontFamily: F.negrita, color: '#FFFFFF', fontSize: 15, flex: 1 }}>{t(`¡Canjeado! Ganaste la lámina de ${drop.local_nombre} para tu álbum.`, `¡Canjeado! You got the ${drop.local_nombre} card for your álbum.`)}</Text>
           </View>
         ) : drop.dentro_del_radio ? (
           <View style={{ alignItems: 'center', gap: 8, marginTop: 6 }}>
