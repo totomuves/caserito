@@ -7,6 +7,7 @@ import { Ola, Brillo, Pildora, EtiquetaPrecio, Boton, FondoBauhaus, PuntosPop, G
 import { useIdioma, FraseGlosario, CATEGORIA_TUR, categoriaTur, SelectorIdioma } from './idioma';
 import Logo from './Logo';
 import { SelectorBarrios, useCoordenadas, lugarDe } from './MapaComun';
+import { barrioDe } from './barrios';
 import { useEstilo } from './estilo';
 import Portada from './Portada';
 import MiniMapa from './MiniMapa';
@@ -91,6 +92,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const { height: altoPantalla } = useWindowDimensions();
   // Lo que la app aprende de ti: categorías que abres, a las que vas y donde canjeas (pesa más con el tiempo)
   const [momentoId, setMomentoId] = useState(null);
+  const [verBarrios, setVerBarrios] = useState(false);
   const [afin, setAfin] = useState({});
   useEffect(() => {
     let vivo = true;
@@ -334,9 +336,17 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         {`${momento.saludo}${apodo ? `, ${apodo}` : ''}.`}{'\n'}
         {pos && pos.aprox ? t('Activa tu ubicación para ver lo que tienes cerca.', 'Turn on location to see what’s near.') : lejos ? t(barrioLejos ? `Nada a ${textoRadio}: mira lo de ${barrioLejos}.` : `Nada a ${textoRadio}: mira lo más cercano.`, `Nothing within ${textoRadio}: mira lo más cercano.`) : drops.length ? t(`${drops.length} ${drops.length === 1 ? 'drop' : 'drops'} a menos de ${textoRadio}.`, `${drops.length} drops within ${textoRadio}.`) : t('Hoy el barrio está tranquilo.', 'El barrio está tranqui today.')}
       </Text>
-      <Text style={{ fontFamily: F.negrita, fontSize: 13, marginTop: 6, color: tintaBanner('cabecera') }}>
-        📍 {visita ? t(`Vas a ${visita.nombre} · ${visita.comuna}`, `Going to ${visita.nombre}`) : lugar}
-      </Text>
+      <Pressable onPress={() => setVerBarrios(!verBarrios)} accessibilityRole="button" accessibilityState={{ expanded: verBarrios }} accessibilityLabel={t('Elegir barrio', 'Pick an area')}
+        style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 34, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.negro }}>
+          📍 {visita ? t(`Viendo ${visita.nombre}`, `Viewing ${visita.nombre}`) : lugar}  {verBarrios ? '▲' : '▼'}
+        </Text>
+      </Pressable>
+      {verBarrios ? (
+        <View style={{ marginHorizontal: -18 }}>
+          <SelectorBarrios barrios={barrios} vista={visita} alElegir={(x) => { alVisitar(x); setVerBarrios(false); }} flotante={false} />
+        </View>
+      ) : null}
     </View>
   );
   const tarjetaDrop = (d) => {
@@ -459,9 +469,16 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       </View>
     </Pressable>
   );
-  const fila = (id, titulo, lista, etiqueta, destacada = false) => (lista.length ? (
+  const fila = (id, titulo, lista, etiqueta, destacada = false, accion = null) => (lista.length ? (
     <View key={id} style={{ paddingTop: 14 }}>
-      <Text style={{ fontFamily: F.negrita, fontSize: 18, letterSpacing: -0.4, paddingHorizontal: 18 }}>{titulo}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 }}>
+        <Text style={{ fontFamily: F.negrita, fontSize: 18, letterSpacing: -0.4, flexShrink: 1 }}>{titulo}</Text>
+        {accion ? (
+          <Pressable onPress={accion.onPress} accessibilityRole="button" hitSlop={8}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.azul }}>{accion.texto}</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
         {lista.map((d, k) => tarjetaFila(d, k, etiqueta, destacada))}
       </ScrollView>
@@ -583,6 +600,19 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     if (l.length) filasExtra.push({ id: `cat-${c}`, titulo: t(`Te gusta: ${nombre}`, `You like: ${nombre}`), lista: sinRepetir(l), etiqueta: (d) => porqueDe[d.drop_id] || cuad(d.cuadras) });
   });
   const bloqueExtras = filasExtra.slice(0, 4).filter((f) => f.lista.length).map((f) => fila(f.id, f.titulo, f.lista, f.etiqueta));
+  // Drops de otros barrios: una fila por barrio (los que tienen más drops primero), con atajo para ir a verlo
+  const actualId = (visita && visita.id) || (b && b.id);
+  const gruposBarrio = {};
+  todosDrops.forEach((d) => {
+    const p = coords[d.local_id];
+    if (!p) return;
+    const bb = barrioDe(p, barrios);
+    if (!bb.dentro || !bb.barrio || bb.barrio.id === actualId) return;
+    (gruposBarrio[bb.barrio.id] = gruposBarrio[bb.barrio.id] || { barrio: bb.barrio, lista: [] }).lista.push(d);
+  });
+  const bloqueOtrosBarrios = Object.values(gruposBarrio).sort((x, y) => y.lista.length - x.lista.length).slice(0, 3).map((g) =>
+    fila(`b-${g.barrio.id}`, t(`En ${g.barrio.nombre}`, `In ${g.barrio.nombre}`), ordenar(g.lista).slice(0, 10), (d) => porqueDe[d.drop_id] || cuad(d.cuadras), false,
+      { texto: t('Ver barrio →', 'See area →'), onPress: () => { alVisitar(g.barrio); scroll.current && scroll.current.scrollTo({ y: 0, animated: true }); } }));
   const vacioSimple = !paraTi.length ? (
     <View style={{ marginHorizontal: 16, marginTop: 10, padding: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, gap: 6 }}>
       <Text style={{ fontFamily: F.negrita, fontSize: 17 }}>{t('Por ahora no hay drops cerca', 'No drops nearby right now')}</Text>
@@ -843,6 +873,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
           {bloqueExtras}
           {fila('cerca', t('A pasos de ti', 'Steps away'), filaCercaSimple, (d) => cuad(d.cuadras))}
           {filaLugares}
+          {bloqueOtrosBarrios}
             </>
           )}
         </>
