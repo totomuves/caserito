@@ -55,6 +55,33 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
   }
 
   // Achica el logo a 400 px en WebP antes de subirlo (pesa ~20 KB)
+  // Lámina dibujada por la IA desde una foto de la fachada (estilo cómic en lápiz de Dropper)
+  const [dibujando, setDibujando] = useState(false);
+  async function dibujarFachada(e) {
+    const archivo = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!archivo || !local) return;
+    setError(''); setDibujando(true);
+    try {
+      const img = await createImageBitmap(archivo);
+      const escala = Math.min(1, 1400 / Math.max(img.width, img.height));
+      const lienzo = document.createElement('canvas');
+      lienzo.width = Math.round(img.width * escala);
+      lienzo.height = Math.round(img.height * escala);
+      lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height);
+      const foto = lienzo.toDataURL('image/jpeg', 0.85).split(',')[1];
+      const { data, error: err } = await supabase.functions.invoke('lamina', { body: { local_id: local.id, foto, mime: 'image/jpeg' } });
+      if (err) {
+        let msg = err.message;
+        try { const j = await err.context.json(); if (j && j.error) msg = j.error; } catch (x) { /* sin detalle */ }
+        throw new Error(msg);
+      }
+      if (!data || !data.imagen_url) throw new Error('La IA no devolvió la imagen. Prueba otra vez.');
+      setLogo(data.imagen_url);
+    } catch (err) { setError(explicar(err)); }
+    setDibujando(false);
+  }
+
   async function subirLogo(e) {
     const archivo = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -165,6 +192,13 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
               {subiendo ? 'Subiendo…' : logo ? 'Cambiar imagen' : 'Subir imagen'}
               <input type="file" accept="image/*" onChange={subirLogo} disabled={subiendo} style={{ display: 'none' }} />
             </label>
+            {local ? (
+              <label className="boton" style={{ minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, background: 'var(--amarillo)', boxShadow: '3px 3px 0 var(--negro)' }}>
+                {dibujando ? 'Dibujando tu fachada… (hasta 30 s)' : '✏️ Dibujar mi fachada estilo Dropper'}
+                <input type="file" accept="image/*" capture="environment" onChange={dibujarFachada} disabled={dibujando} style={{ display: 'none' }} />
+              </label>
+            ) : null}
+            {local ? <span className="ayuda">Saca una foto de tu fachada de frente y de día: la convertimos en una lámina dibujada en lápiz, como el cómic de Dropper.</span> : null}
             {logo ? <button type="button" className="pildora" onClick={() => setLogo('')}>Usar la que hace Dropper</button> : null}
           </div>
         </div>
