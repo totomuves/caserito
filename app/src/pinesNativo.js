@@ -5,18 +5,20 @@ import { ArteLocal } from './arteLocal';
 import { PosterLugar } from './Poster';
 
 // Pines del mapa en la app (mismos que en la web): lámina chica del local y póster del mall
-export function LaminaPin({ l, d }) {
+// escala: 1 de lejos; crece al acercarte con el zoom para ver bien la lámina
+export function LaminaPin({ l, d, escala = 1 }) {
+  const e = escala;
   return (
-    <View style={{ alignItems: 'center', width: 58 }}>
+    <View style={{ alignItems: 'center', width: Math.round(58 * e) }}>
       {d ? (
-        <View style={{ backgroundColor: C.amarillo, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginBottom: 2 }}>
-          <Text style={{ fontFamily: F.negrita, fontSize: 10, color: '#111111' }}>{d.tipo === 'sorpresa' ? '¿?' : (precio(d.precio) || 'DROP')}</Text>
+        <View style={{ backgroundColor: C.amarillo, borderRadius: 8, paddingHorizontal: Math.round(6 * e), paddingVertical: 1, marginBottom: 2 }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: Math.round(10 * e), color: '#111111' }}>{d.tipo === 'sorpresa' ? '¿?' : (precio(d.precio) || 'DROP')}</Text>
         </View>
       ) : null}
       <View style={{ backgroundColor: '#FFFFFF', borderRadius: 8, padding: 2, borderWidth: d ? 2 : 1, borderColor: d ? '#111111' : '#D9D9DF' }}>
-        <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={36} alto={36} borde={false} imagen={l.logo_url || (d && d.lamina_url)} />
+        <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={Math.round(36 * e)} alto={Math.round(36 * e)} borde={false} imagen={l.logo_url || (d && d.lamina_url)} />
       </View>
-      <Text numberOfLines={1} style={{ fontFamily: F.negrita, fontSize: 8, maxWidth: 56, marginTop: 1, color: '#111111' }}>{l.nombre}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: F.negrita, fontSize: Math.round(8 * Math.min(e, 1.5)), maxWidth: Math.round(56 * e), marginTop: 1, color: '#111111' }}>{l.nombre}</Text>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#111111', marginTop: 2 }} />
     </View>
   );

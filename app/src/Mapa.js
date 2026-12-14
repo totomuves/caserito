@@ -101,6 +101,9 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
           const puntos = locales.filter((l) => filtro === 'todo' || dropDe[l.id] || localPasa(l, filtro)).map((l) => ({ l, p: l.punto }));
           visibles.forEach((d) => { if (!locales.some((l) => l.id === d.local_id) && coords[d.local_id]) puntos.push({ l: { id: d.local_id, nombre: d.local_nombre, categoria: d.categoria }, p: coords[d.local_id] }); });
           const ajustados = cerca ? separarCoords(puntos.map((x) => x.p), region, tam) : puntos.map((x) => x.p);
+          // Al acercarte con el zoom, las láminas crecen
+          const dl = region ? region.latitudeDelta : 0.012;
+          const escala = dl < 0.004 ? 2.2 : dl < 0.006 ? 1.75 : dl < 0.009 ? 1.35 : 1;
           return puntos.map(({ l }, i) => {
             const p = ajustados[i];
             const d = dropDe[l.id];
@@ -110,10 +113,10 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
               </Marker>;
             }
             return (
-              <Marker key={'l' + l.id} coordinate={{ latitude: p.lat, longitude: p.lng }} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false} zIndex={d ? 500 : 0}
+              <Marker key={'l' + l.id + '-' + escala} coordinate={{ latitude: p.lat, longitude: p.lng }} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false} zIndex={d ? 500 : 0}
                 title={d ? undefined : l.nombre} description={d ? undefined : `${textoCategoria(l.categoria)} · sin drop ahora`}
                 onPress={d ? () => setSel(d) : undefined} accessibilityLabel={d ? `${d.local_nombre}, ${cuadras(d.cuadras)}` : l.nombre}>
-                <LaminaPin l={l} d={d} />
+                <LaminaPin l={l} d={d} escala={escala} />
               </Marker>
             );
           });

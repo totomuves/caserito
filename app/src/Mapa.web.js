@@ -153,7 +153,15 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
     nodo.classList.add('caserito-mapa');
     if (ESTILO === 'moderno') nodo.classList.add('moderno');
     const m = L.map(nodo, { zoomControl: false, attributionControl: true }).setView([pos.lat, pos.lng], 16);
-    m.on('zoomend', () => setCerca(m.getZoom() >= 16));
+    // Clase según el zoom: las láminas crecen cuando te acercas
+    const marcarZoom = () => {
+      const z = m.getZoom();
+      const c = m.getContainer();
+      c.classList.remove('zoom-l17', 'zoom-l18', 'zoom-l19');
+      if (z >= 19) c.classList.add('zoom-l19'); else if (z >= 18) c.classList.add('zoom-l18'); else if (z >= 17) c.classList.add('zoom-l17');
+    };
+    marcarZoom();
+    m.on('zoomend', () => { setCerca(m.getZoom() >= 16); marcarZoom(); });
     // CARTO ahora pide una llave gratis (carto.com/basemaps/apikey). Sin llave, usamos OpenStreetMap.
     if (LLAVE_CARTO) {
       L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${LLAVE_CARTO}`, {

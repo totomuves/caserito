@@ -7,6 +7,10 @@ const esc = (x) => String(x || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 export const CSS_PINES = `
   .mini-lam { display:flex; flex-direction:column; align-items:center; cursor:pointer; transform: rotate(var(--contra, 0deg)); transition: transform .3s ease-out; }
+  /* Al acercarte (más zoom) las láminas crecen para verlas bien; se agrandan desde la punta, que queda en el local */
+  .mini-lam { transform-origin: 50% 100%; scale: var(--tam-lam, 1); transition: transform .3s ease-out, scale .25s ease-out; }
+  .zoom-l17 { --tam-lam: 1.35; } .zoom-l18 { --tam-lam: 1.75; } .zoom-l19 { --tam-lam: 2.2; }
+  .zoom-l17 .leaflet-marker-icon:hover, .zoom-l18 .leaflet-marker-icon:hover { z-index: 9999 !important; }
   .mini-lam .carta { position:relative; width:40px; height:40px; box-sizing:border-box; overflow:hidden; background:#fff; border:1px solid #D9D9DF; border-radius:8px; padding:2px; box-shadow:0 3px 8px rgba(17,17,17,.18); }
   .mini-lam.con-drop .carta { border:2px solid #111; }
   .mini-lam .nom { font:800 8px Archivo, sans-serif; color:#111; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:56px; margin-top:1px; text-shadow:0 0 3px #fff, 0 0 3px #fff; }
