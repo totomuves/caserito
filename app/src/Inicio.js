@@ -993,9 +993,17 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       {lejos ? (
         <View style={{ marginHorizontal: 16, marginBottom: 6, backgroundColor: C.papel, borderWidth: 2, borderColor: C.borde, borderRadius: R(16), padding: 10 }}>
           <Text style={{ fontFamily: F.media, fontSize: 13 }}>
-            {t(`No hay drops cerca de ti: te mostramos los de ${barrioLejos || nombreBarrio}. Para canjear, tienes que llegar al local.`,
-               `No drops cerca de ti: these are the ones de ${barrioLejos || nombreBarrio}. Para canjear, tienes que estar en el local.`)}
+            {b && barrioActual.dentro && (!barrioLejos || barrioLejos === b.nombre)
+              // Estás en el barrio, pero no hay drops dentro de la distancia que elegiste
+              ? t(`No hay drops a menos de ${textoRadio} de ti. Te mostramos los más cercanos de ${b.nombre}.`, `No drops within ${textoRadio}. Showing the closest in ${b.nombre}.`)
+              : t(`No hay drops cerca de ti: te mostramos los de ${barrioLejos || nombreBarrio}. Para canjear, tienes que llegar al local.`,
+                  `No drops cerca de ti: these are the ones de ${barrioLejos || nombreBarrio}. Para canjear, tienes que estar en el local.`)}
           </Text>
+          {radio < 3000 ? (
+            <Pressable onPress={() => alCambiarRadio(radio < 1000 ? 1000 : 3000)} accessibilityRole="button" style={{ alignSelf: 'flex-start', marginTop: 6 }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.azul, textDecorationLine: 'underline' }}>{t(`Buscar hasta ${radio < 1000 ? '10' : '30'} cuadras`, 'Search farther')}</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
