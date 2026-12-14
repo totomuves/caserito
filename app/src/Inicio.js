@@ -33,7 +33,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const [filtro, setFiltro] = useState('todo');
   const [elegido, setElegido] = useState(null);
   const [normales, setNormales] = useState({});
-  const idsDrops = drops.map((d) => d.drop_id).join(',');
+  const todosDrops = dropsMapa && dropsMapa.length ? dropsMapa : drops; // los de toda la ciudad (incluye los cercanos)
+  const idsDrops = todosDrops.map((d) => d.drop_id).join(',');
   useEffect(() => {
     if (!idsDrops) return;
     supabase.from('drops').select('id, precio_normal').in('id', idsDrops.split(','))
@@ -46,7 +47,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const { tur, lang, t, cuad, setTur } = useIdioma();
   const [verIdiomas, setVerIdiomas] = useState(false);
   const { estilo } = useEstilo();
-  const coords = useCoordenadas(estilo === 'diario' || estilo === 'moderno' ? drops : []);
+  const coords = useCoordenadas(estilo === 'diario' ? drops : estilo === 'moderno' ? todosDrops : []);
   const [apodo, setApodo] = useState('');
   useEffect(() => {
     if (estilo !== 'moderno') return;
@@ -333,10 +334,51 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       </ScrollView>
     </View>
   ) : null;
+  // Varias filas que se deslizan: la mejor de la ciudad (aunque quede en otro barrio), las más cerca, para ti y las que se acaban
+  const tarjetaFila = (d, k, etiqueta, destacada) => (
+    <Pressable key={d.drop_id} onPress={() => elegirDrop(d)} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}
+      style={{ width: 168, backgroundColor: destacada && k === 0 ? C.amarillo : '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: destacada && k === 0 ? C.negro : C.borde, overflow: 'hidden' }}>
+      <View style={{ height: 92, alignItems: 'center', justifyContent: 'center', backgroundColor: C.crema, overflow: 'hidden' }}>
+        <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={168} alto={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url ? 92 : 168} borde={false} imagen={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url} />
+        <View style={{ position: 'absolute', right: 8, bottom: 8, backgroundColor: C.amarillo, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderColor: C.negro }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>{ahorro(d) ? `-${ahorro(d)}%` : d.tipo === 'sorpresa' ? '¿?' : precio(d.precio) || 'DROP'}</Text>
+        </View>
+      </View>
+      <View style={{ padding: 10, gap: 1 }}>
+        <Text style={{ fontFamily: F.negrita, fontSize: 10, letterSpacing: 0.5, color: destacada && k === 0 ? C.negro : C.rojoTexto, textTransform: 'uppercase' }} numberOfLines={1}>{etiqueta(d)}</Text>
+        <Text style={{ fontFamily: F.negrita, fontSize: 15, letterSpacing: -0.2 }} numberOfLines={1}>{d.local_nombre}</Text>
+        <Text style={{ fontFamily: F.media, fontSize: 12, color: '#444444' }} numberOfLines={2}>{d.frase || d.titulo}</Text>
+      </View>
+    </Pressable>
+  );
+  const fila = (id, titulo, lista, etiqueta, destacada = false) => (lista.length ? (
+    <View key={id} style={{ paddingTop: 14 }}>
+      <Text style={{ fontFamily: F.negrita, fontSize: 18, letterSpacing: -0.4, paddingHorizontal: 18 }}>{titulo}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
+        {lista.map((d, k) => tarjetaFila(d, k, etiqueta, destacada))}
+      </ScrollView>
+    </View>
+  ) : null);
+  const barrioDeDrop = (d) => d.barrio_nombre || d.barrio || '';
+  const enFiltro = (d) => filtro === 'todo' || tieneCategoria(d, filtro);
+  const ciudad = todosDrops.filter(enFiltro);
+  const filaMejores = ciudad.filter((d) => ahorro(d) > 0 || d.precio != null).slice().sort((a, b) => ahorro(b) - ahorro(a) || (a.precio ?? 1e9) - (b.precio ?? 1e9)).slice(0, 8);
+  const filaCerca = visibles.filter((d) => !d.lejos_marca).slice(0, 10);
+  const filaParaTi = paraTi.filter((x) => x.porque !== cuad(x.d.cuadras)).map((x) => x.d).slice(0, 10);
+  const filaSeAcaban = visibles.filter((d) => !d.lejos_marca && minutosQuedan(d) <= 90).slice().sort((a, b) => minutosQuedan(a) - minutosQuedan(b)).slice(0, 10);
+  const porqueDe = {}; paraTi.forEach((x) => { porqueDe[x.d.drop_id] = x.porque; });
+  const filas = (
+    <>
+      {fila('mejores', t('Las mejores de la ciudad', 'Best in the city'), filaMejores, (d) => `${ahorro(d) ? `${ahorro(d)}% menos · ` : ''}${barrioDeDrop(d) || cuad(d.cuadras)}`, true)}
+      {fila('cerca', t('Más cerca de ti', 'Closest to you'), filaCerca, (d) => cuad(d.cuadras))}
+      {fila('parati', t('Para ti', 'For you'), filaParaTi, (d) => porqueDe[d.drop_id] || cuad(d.cuadras))}
+      {fila('seacaban', t('Se acaban pronto', 'Ending soon'), filaSeAcaban, (d) => t(`⚡ ${Math.max(1, minutosQuedan(d))} min · ${cuad(d.cuadras)}`, `⚡ ${Math.max(1, minutosQuedan(d))} min`))}
+    </>
+  );
   const dropsModernos = (
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 18, paddingTop: 20 }}>
-        <Text style={{ fontFamily: F.negrita, fontSize: 22, letterSpacing: -0.6 }}>{t('La carta de hoy', 'Today’s menu')}</Text>
+        <Text style={{ fontFamily: F.negrita, fontSize: 22, letterSpacing: -0.6 }}>{t('Drops de hoy', 'Today’s drops')}</Text>
         <Pressable onPress={alVerMapa} accessibilityRole="button"><Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.gris }}>{t('Ver en el mapa', 'Ver mapa')}</Text></Pressable>
       </View>
       {selectorDistancia}
@@ -374,7 +416,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         </Pressable>
       ) : null}
       {lejos && visibles.length ? <Text style={{ fontFamily: F.media, fontSize: 13, color: C.gris, paddingHorizontal: 18, paddingTop: 6 }}>{t(`Nada a menos de ${textoRadio}: estos son los más cercanos.`, `Nothing within ${textoRadio}: these are the closest.`)}</Text> : null}
-      {visibles.length === 0 ? (
+      {visibles.length === 0 && !filaMejores.length ? (
         <View style={{ paddingHorizontal: 18, paddingTop: 8, gap: 6 }}>
           <Text style={{ fontFamily: F.media, fontSize: 14, color: C.gris }}>{t('No hay drops por aquí ahora. Vuelve más rato: los locales sueltan sorpresas durante el día.', 'No drops right now. Vuelve más rato.')}</Text>
           {/* Diagnóstico corto (para saber qué pasa si debería haber drops) */}
@@ -387,7 +429,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
             </Text>
           </Pressable>
         </View>
-      ) : <>{bloqueMejores}{carta}</>}
+      ) : filas}
     </>
   );
   // ¿Estás dentro de un patio o mall? Se muestra su plano en vez del mapa de calles
