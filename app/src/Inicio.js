@@ -385,6 +385,10 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const cercanos = drops.filter((d) => d.dentro_del_radio || d.cuadras <= 2).length;
   // La cabecera amarilla es donde Dropper te habla: si te sumaste a un drop, te guía hasta la puerta
   const ahoraMs = Date.now();
+  const soltarDrop = async (d) => {
+    const { error } = await supabase.rpc('soltar_drop', { p_drop: d.drop_id });
+    if (!error) setMios((xs) => xs.filter((p) => p.drop_id !== d.drop_id));
+  };
   const guia = (() => {
     const canje = mios.find((p) => p.canjeado_at && ahoraMs - new Date(p.canjeado_at).getTime() < 90000);
     if (canje) {
@@ -404,13 +408,18 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     const min = Math.max(1, Math.round(m / 80));
     const cuadrasTxt = m < 150 ? t('a 1 cuadra', '1 block away') : t(`a ${Math.round(m / 100)} cuadras`, `${Math.round(m / 100)} blocks away`);
     const ruta = pt && comoLlegar ? () => comoLlegar({ ...pt, nombre: d.local_nombre }) : null;
-    const meta = t(`⏱ queda ${Math.max(1, minutosQuedan(d))} min · ${d.quedan} cupos`, `⏱ ${Math.max(1, minutosQuedan(d))} min left · ${d.quedan} left`);
+    const mq = minutosQuedan(d);
+    const fin = new Date(d.termina_at);
+    const queda = mq <= 90 ? t(`queda ${Math.max(1, mq)} min`, `${Math.max(1, mq)} min left`)
+      : mq <= 60 * 20 ? t(`hasta las ${fin.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}`, `until ${fin.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`)
+      : t(`hasta el ${fin.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}`, `until ${fin.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`);
+    const meta = `⏱ ${queda} · ${d.quedan} ${t('cupos', 'left')}`;
     const paso = rutaGuia && rutaGuia.id === d.drop_id && pos ? proximoPaso(rutaGuia.ruta, pos) : null;
     const indicacion = paso && paso.texto ? (paso.a > 15 ? t(`En ${Math.round(paso.a / 10) * 10} m: ${paso.texto.charAt(0).toLowerCase()}${paso.texto.slice(1)}`, `In ${Math.round(paso.a / 10) * 10} m: ${paso.texto}`) : paso.texto) : null;
     if (m <= 30 || d.dentro_del_radio) {
       return { estado: 'puerta', d, bg: C.negro, tinta: C.amarillo, claro: true, etiqueta: t('📳 ESTÁS EN LA PUERTA', '📳 YOU’RE AT THE DOOR'),
         texto: t(`Entra a ${d.local_nombre} y muestra tu código en caja.`, `Go into ${d.local_nombre} and show your code.`), avance: 1, meta,
-        botones: [{ texto: t('Mostrar mi QR', 'Show my QR'), fondo: C.amarillo, color: C.negro, onPress: () => alAbrir(d) }] };
+        botones: [{ texto: t('Mostrar mi QR', 'Show my QR'), fondo: C.amarillo, color: C.negro, onPress: () => alAbrir(d) }], soltar: d };
     }
     const botones = [
       ...(ruta ? [{ texto: t('🚶 Cómo llegar', '🚶 Directions'), fondo: C.negro, color: '#FFFFFF', onPress: ruta, ancho: true }] : []),
@@ -418,10 +427,10 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     ];
     if (m <= 100) {
       return { estado: 'llegando', d, bg: C.rojo, tinta: '#FFFFFF', claro: true, etiqueta: t('¡YA CASI!', 'ALMOST THERE!'),
-        texto: t(`${d.local_nombre} está ${cuadrasTxt}. Llegas en ${min} min.`, `${d.local_nombre} is ${cuadrasTxt}.`), indicacion, avance, meta, botones };
+        texto: t(`${d.local_nombre} está ${cuadrasTxt}. Llegas en ${min} min.`, `${d.local_nombre} is ${cuadrasTxt}.`), indicacion, avance, meta, botones, soltar: d };
     }
     return { estado: 'camino', d, bg: fondoBanner('cabecera'), tinta: tintaBanner('cabecera'), claro: !bannerClaro('cabecera'), etiqueta: t(`TE SUMASTE A ${d.local_nombre.toUpperCase()}`, `YOU JOINED ${d.local_nombre.toUpperCase()}`),
-      texto: t(`Vas en camino: ${cuadrasTxt} · ${min} min.`, `On your way: ${cuadrasTxt} · ${min} min.`), indicacion, avance, meta, botones };
+      texto: t(`Vas en camino: ${cuadrasTxt} · ${min} min.`, `On your way: ${cuadrasTxt} · ${min} min.`), indicacion, avance, meta, botones, soltar: d };
   })();
   const estadoGuia = guia ? guia.estado : null;
   const bloqueGuia = guia ? (
@@ -449,11 +458,16 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {guia.botones.map((b) => (
           <Pressable key={b.texto} onPress={b.onPress} accessibilityRole="button"
-            style={{ flex: b.ancho || guia.botones.length === 1 ? 1 : 0, minHeight: 44, paddingHorizontal: 16, borderRadius: 14, backgroundColor: b.fondo, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: F.negrita, fontSize: 14, color: b.color }}>{b.texto}</Text>
+            style={{ flexGrow: b.ancho || guia.botones.length === 1 ? 1 : 0, flexShrink: 0, minHeight: 44, paddingHorizontal: 16, borderRadius: 14, backgroundColor: b.fondo, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 14, color: b.color }} numberOfLines={1}>{b.texto}</Text>
           </Pressable>
         ))}
       </View>
+      {guia.soltar ? (
+        <Pressable onPress={() => soltarDrop(guia.soltar)} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 4 }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 13, color: guia.tinta, textDecorationLine: 'underline' }}>{t('Ya no voy · soltar mi cupo', 'I’m not going')}</Text>
+        </Pressable>
+      ) : null}
     </View>
   ) : null;
   const cabeceraModerna = (

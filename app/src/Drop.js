@@ -51,6 +51,14 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
     );
   }
 
+  // "Ya no voy": suelta el drop y libera el cupo
+  async function soltar() {
+    setError('');
+    const { error } = await supabase.rpc('soltar_drop', { p_drop: drop.drop_id });
+    if (error) { setError(/soltar_drop/.test(error.message) ? t('Falta un paso en la base (SQL 039).', 'Not available yet.') : explicar(error)); return; }
+    setMio(null);
+  }
+
   const quedan = estado ? estado.quedan : drop.quedan;
   const canjeados = estado ? Number(estado.canjeados) : 0;
   const nivel = estado ? estado.nivel_actual : drop.nivel_actual;
@@ -148,6 +156,11 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
             <Text style={{ fontFamily: F.normal, color: '#FFFFFF', fontSize: 14 }}>{t(`Tu código para canjear aparece cuando llegues al local. Estás ${cuad(drop.cuadras)}.`, `Tu QR aparece when you llegas al local. Estás a ${cuad(drop.cuadras)}.`)}</Text>
           </View>
         )}
+        {mio && !mio.canjeado_at ? (
+          <Pressable onPress={soltar} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 14 }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 14, color: C.gris, textDecorationLine: 'underline' }}>{t('Ya no voy · soltar mi cupo', 'I’m not going · release my spot')}</Text>
+          </Pressable>
+        ) : null}
         {mio && mio.canjeado_at ? <Resena localId={drop.local_id} usuario={usuario} t={t} /> : null}
         {error ? <Text style={{ fontFamily: F.negrita, color: C.rojoTexto }}>{error}</Text> : null}
       </View>
