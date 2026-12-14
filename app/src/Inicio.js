@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { C, F, letrista, CATEGORIAS, textoCategoria, tieneCategoria, precio, cuadras, R, ESTILO, sobrio, fondoBanner, tintaBanner, acentoBanner, bannerClaro } from './tema';
 import { Ola, Brillo, Pildora, EtiquetaPrecio, Boton, FondoBauhaus, PuntosPop, GloboPop, Estallido, ONOMATOPEYAS, Seguro, Tintineo } from './componentes';
@@ -26,6 +27,30 @@ function etiquetaPara(d, hora, t, cuad) {
   return cuad(d.cuadras).toUpperCase();
 }
 
+// Reloj que corre solo (no re-dibuja todo el Inicio cada segundo)
+function Reloj({ hasta, style }) {
+  const [, setTic] = useState(0);
+  useEffect(() => { const id = setInterval(() => setTic((x) => x + 1), 1000); return () => clearInterval(id); }, []);
+  const s = Math.max(0, Math.round((new Date(hasta).getTime() - Date.now()) / 1000));
+  const txt = s >= 3600
+    ? `hasta ${new Date(hasta).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}`
+    : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  return <Text style={style}>⏱ {txt}</Text>;
+}
+
+// El drop destacado: va pasando entre los mejores cada 4,5 segundos
+function Destacado({ lista, render }) {
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    if (lista.length < 2) return undefined;
+    const id = setInterval(() => setK((x) => x + 1), 4500);
+    return () => clearInterval(id);
+  }, [lista.length]);
+  if (!lista.length) return null;
+  const i = k % lista.length;
+  return render(lista[i], i);
+}
+
 export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, alAyuda, avisos, avisoMotivo, alPrenderAvisos, alCerrarAvisos, avisoQr, alCerrarAvisoQr, barrioActual, barrioLejos, barrios = [], visita = null, alVisitar = () => {}, pos = null, alVerMapa = () => {}, lugares = [], alAbrirLugar = () => {}, dropsMapa = null, diag = {}, alRecargar = () => {}, radio = 3000, alCambiarRadio = () => {}, alComoLlegar = null, destino = null, alCerrarRuta = () => {}, alVerAlbum = () => {}, seguidos = null, preguntaMayor = false, alResponderMayor = () => {} }) {
   const b = barrioActual && barrioActual.barrio;
   const nombreBarrio = (b && b.nombre) || 'Barrio Italia';
@@ -50,6 +75,46 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     }, () => {});
   }, [idsDrops]);
   const { height: altoPantalla } = useWindowDimensions();
+  // Lo que la app aprende de ti: categorías que abres, a las que vas y donde canjeas (pesa más con el tiempo)
+  const [momentoId, setMomentoId] = useState(null);
+  const [afin, setAfin] = useState({});
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      let a = {};
+      try { a = JSON.parse((await AsyncStorage.getItem('dropper.afinidad')) || '{}') || {}; } catch (e) { a = {}; }
+      if (usuario && usuario.id) {
+        const { data } = await supabase.from('participaciones').select('canjeado_at, drops(locales(categoria, categorias))')
+          .eq('usuario_id', usuario.id).not('canjeado_at', 'is', null).order('canjeado_at', { ascending: false }).limit(60);
+        (data || []).forEach((r) => {
+          const l = r.drops && r.drops.locales;
+          if (!l) return;
+          [...new Set([l.categoria, ...(l.categorias || [])].filter(Boolean))].forEach((c) => { a[c] = (a[c] || 0) + 3; });
+        });
+      }
+      if (vivo) setAfin(a);
+    })().catch(() => {});
+    return () => { vivo = false; };
+  }, [usuario && usuario.id]);
+  const aprender = (d, peso) => {
+    const cats = [...new Set([d.categoria, ...(d.categorias || [])].filter(Boolean))];
+    if (!cats.length) return;
+    setAfin((a) => { const n = { ...a }; cats.forEach((c) => { n[c] = (n[c] || 0) + peso; }); return n; });
+    AsyncStorage.getItem('dropper.afinidad').then((x) => {
+      let g = {}; try { g = JSON.parse(x || '{}') || {}; } catch (e) { g = {}; }
+      cats.forEach((c) => { g[c] = Math.min(40, (g[c] || 0) + peso); });
+      return AsyncStorage.setItem('dropper.afinidad', JSON.stringify(g));
+    }).catch(() => {});
+  };
+  const abrir = (d) => { aprender(d, 1); alAbrir(d); };
+  // Patios y malls: solo los que tienen algún drop ahora
+  const [pisosConDrop, setPisosConDrop] = useState({});
+  const idsLocalesDrops = [...new Set(drops.map((d) => d.local_id))].sort().join(',');
+  useEffect(() => {
+    if (!idsLocalesDrops) { setPisosConDrop({}); return; }
+    supabase.from('locales').select('id, piso_id').in('id', idsLocalesDrops.split(',')).not('piso_id', 'is', null)
+      .then(({ data }) => { const m = {}; (data || []).forEach((r) => { m[r.piso_id] = (m[r.piso_id] || 0) + 1; }); setPisosConDrop(m); }, () => {});
+  }, [idsLocalesDrops]);
   const [gustos, setGustos] = useState([]);
   const [i, setI] = useState(0);
   const [refrescando, setRefrescando] = useState(false);
@@ -118,10 +183,14 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   }, [idBarrio, usuario && usuario.id]);
   // Paseo de drops según la hora: desayuno, almuerzo, once o comida. Una sola parada "de comer" (nadie almuerza dos veces),
   // después el postre o el café, y el resto tiendas; siempre al más cerca del anterior
-  const momento = hora >= 6 && hora < 11 ? { id: 'desayuno', nombre: t('desayuno', 'breakfast'), ancla: ['cafe', 'dulce', 'almacen'], despues: [] }
-    : hora >= 11 && hora < 16 ? { id: 'almuerzo', nombre: t('almuerzo', 'lunch'), ancla: ['comer'], despues: ['cafe', 'dulce'] }
-    : hora >= 16 && hora < 19 ? { id: 'once', nombre: t('once', 'tea time'), ancla: ['cafe', 'dulce'], despues: [] }
-    : { id: 'comida', nombre: t('comida', 'dinner'), ancla: ['comer', 'tomar'], despues: ['tomar', 'envivo', 'musica'] };
+  const MOMENTOS = {
+    desayuno: { id: 'desayuno', boton: t('Desayuno', 'Breakfast'), saludo: t('Buenos días', 'Good morning'), nombre: t('desayuno', 'breakfast'), ancla: ['cafe', 'dulce', 'almacen'], despues: [] },
+    almuerzo: { id: 'almuerzo', boton: t('Almuerzo', 'Lunch'), saludo: t('Hora de almorzar', 'Lunch time'), nombre: t('almuerzo', 'lunch'), ancla: ['comer'], despues: ['cafe', 'dulce'] },
+    once: { id: 'once', boton: t('Once', 'Tea time'), saludo: t('Hora de once', 'Tea time'), nombre: t('once', 'tea time'), ancla: ['cafe', 'dulce'], despues: [] },
+    comida: { id: 'comida', boton: t('Comida', 'Dinner'), saludo: t('Buenas noches', 'Good evening'), nombre: t('comida', 'dinner'), ancla: ['comer', 'tomar'], despues: ['tomar', 'envivo', 'musica'] },
+  };
+  const momentoAuto = hora >= 6 && hora < 11 ? 'desayuno' : hora >= 11 && hora < 16 ? 'almuerzo' : hora >= 16 && hora < 19 ? 'once' : 'comida';
+  const momento = MOMENTOS[momentoId || momentoAuto];
   const DE_COMER = ['comer', 'cafe', 'dulce', 'tomar', 'almacen'];
   const paseo = (() => {
     if (!pos || pos.aprox) return null;
@@ -166,10 +235,14 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     if (min <= 60) puntos += 2;
     if (d.quedan > 0 && d.quedan <= 3) puntos += 1.5;
     if (d.tipo === 'sorpresa' || d.tipo === 'grupal') puntos += 1;
+    const af = [...new Set([d.categoria, ...(d.categorias || [])].filter(Boolean))].reduce((t2, c) => t2 + (afin[c] || 0), 0);
+    puntos += Math.min(3, Math.log2(1 + af)); // lo que vas aprendiendo de la persona
+    if ([...momento.ancla, ...momento.despues].some((c) => tieneCategoria(d, c))) puntos += 2; // calza con el momento
     const cat = (tur ? categoriaTur(d.categoria, lang) || textoCategoria(d.categoria) : textoCategoria(d.categoria)).toLowerCase();
     const porque = a >= 25 ? t(`${a}% más barato`, `${a}% off`)
       : sigo ? t('♥ Sigues este local', '♥ You follow it')
       : gusta ? t(`Te tinca: ${cat}`, `You like ${cat}`)
+      : af >= 6 ? t(`Vuelves seguido: ${cat}`, `You often go: ${cat}`)
       : min <= 60 ? t(`⚡ Se acaba en ${Math.max(1, min)} min`, `⚡ Ends in ${Math.max(1, min)} min`)
       : d.quedan > 0 && d.quedan <= 3 ? t(`Quedan solo ${d.quedan}`, `Only ${d.quedan} left`)
       : cuad(d.cuadras);
@@ -207,13 +280,15 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   );
   // Patios y malls: acceso directo a su plano (los más cercanos primero)
   const distancia = (g) => (pos ? Math.hypot((g.lat - pos.lat) * 111320, (g.lng - pos.lng) * 93000) : 0);
-  const filaLugares = lugares.length ? (
+  const dropsEnLugar = (g) => (g.pisos || []).reduce((n, p) => n + (pisosConDrop[p.id] || 0), 0);
+  const lugaresConDrop = lugares.filter((g) => dropsEnLugar(g) > 0 && (!pos || pos.aprox || distancia(g) <= 2000));
+  const filaLugares = lugaresConDrop.length ? (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
-      {[...lugares].sort((a, b) => distancia(a) - distancia(b)).map((g) => (
+      {[...lugaresConDrop].sort((a, b) => distancia(a) - distancia(b)).map((g) => (
         <Pressable key={g.id} onPress={() => alAbrirLugar(g)} accessibilityRole="button" accessibilityLabel={`${g.tipo === 'mall' ? 'Mall' : 'Patio'} ${g.nombre}: ver plano`}
           style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: R(16), backgroundColor: C.negro, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={{ fontFamily: F.negrita, fontSize: 10, letterSpacing: 1.2, color: C.amarillo }}>{g.tipo === 'mall' ? 'MALL' : 'PATIO'}</Text>
-          <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF' }}>{g.nombre} →</Text>
+          <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF' }}>{g.nombre} · {dropsEnLugar(g)} {dropsEnLugar(g) === 1 ? 'drop' : 'drops'} →</Text>
         </Pressable>
       ))}
     </ScrollView>
@@ -237,7 +312,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       </View>
       {verIdiomas ? <SelectorIdioma alElegir={() => setVerIdiomas(false)} style={{ paddingTop: 10 }} /> : null}
       <Text style={{ fontFamily: F.negrita, fontSize: 26, lineHeight: 28, letterSpacing: -0.8, marginTop: 12, color: tintaBanner('cabecera') }}>
-        {apodo ? t(`Hola, ${apodo}.`, `Hi, ${apodo}.`) : t('Hola.', 'Hi.')}{'\n'}
+        {`${momento.saludo}${apodo ? `, ${apodo}` : ''}.`}{'\n'}
         {pos && pos.aprox ? t('Activa tu ubicación para ver lo que tienes cerca.', 'Turn on location to see what’s near.') : lejos ? t(barrioLejos ? `Nada a ${textoRadio}: mira lo de ${barrioLejos}.` : `Nada a ${textoRadio}: mira lo más cercano.`, `Nothing within ${textoRadio}: mira lo más cercano.`) : drops.length ? t(`${drops.length} ${drops.length === 1 ? 'drop' : 'drops'} a menos de ${textoRadio}.`, `${drops.length} drops within ${textoRadio}.`) : t('Hoy el barrio está tranquilo.', 'El barrio está tranqui today.')}
       </Text>
       <Text style={{ fontFamily: F.negrita, fontSize: 13, marginTop: 6, color: tintaBanner('cabecera') }}>
@@ -293,6 +368,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const listaCarta = paraTi.length ? paraTi : visibles.map((d) => ({ d, porque: cuad(d.cuadras) }));
   const elegirDrop = (d) => {
     const p = coords[d.local_id];
+    aprender(d, 2);
     if (p && comoLlegar) { registrar(d.drop_id, 'como_llegar'); setElegido(d); comoLlegar({ ...p, nombre: d.local_nombre }); } else alAbrir(d);
   };
   const carta = (
@@ -357,6 +433,10 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         <Text style={{ fontFamily: F.negrita, fontSize: 10, letterSpacing: 0.5, color: destacada && k === 0 ? C.negro : C.rojoTexto, textTransform: 'uppercase' }} numberOfLines={1}>{etiqueta(d)}</Text>
         <Text style={{ fontFamily: F.negrita, fontSize: 15, letterSpacing: -0.2 }} numberOfLines={1}>{d.local_nombre}</Text>
         <Text style={{ fontFamily: F.media, fontSize: 12, color: '#444444' }} numberOfLines={2}>{d.frase || d.titulo}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+          <Reloj hasta={d.termina_at} style={{ fontFamily: F.negrita, fontSize: 11 }} />
+          {populares[d.drop_id] && populares[d.drop_id].canjes ? <Text style={{ fontFamily: F.negrita, fontSize: 11, color: C.rojoTexto }}>🔥 {populares[d.drop_id].canjes}</Text> : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -387,6 +467,72 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       {fila('seacaban', t('Se acaban pronto', 'Ending soon'), filaSeAcaban, (d) => t(`⚡ ${Math.max(1, minutosQuedan(d))} min · ${cuad(d.cuadras)}`, `⚡ ${Math.max(1, minutosQuedan(d))} min`))}
     </>
   );
+  // Inicio simple: momento del día → un drop destacado que rota → para ti → a pasos de ti
+  const COLORES_HERO = [C.rojo, C.azul, C.negro];
+  const heroLista = paraTi.slice(0, 3).map((x) => x.d);
+  const bloqueHero = (
+    <Destacado lista={heroLista} render={(d, k) => {
+      const a = ahorro(d);
+      return (
+        <View style={{ marginHorizontal: 14, marginTop: 6, borderRadius: R(24), overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.negro }}>
+          <Pressable onPress={() => elegirDrop(d)} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}>
+            <View style={{ height: 132, backgroundColor: COLORES_HERO[k % 3], alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              {(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url ? (
+                <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0.35 }}>
+                  <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={400} alto={132} borde={false} imagen={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url} />
+                </View>
+              ) : null}
+              <View style={{ position: 'absolute', left: 12, top: 12, backgroundColor: C.negro, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 }}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 11, color: C.amarillo }}>{k === 0 ? t('LO MEJOR AHORA', 'BEST RIGHT NOW') : t('PARA TI', 'FOR YOU')}</Text>
+              </View>
+              <View style={{ position: 'absolute', right: 12, top: 12, backgroundColor: '#FFFFFF', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 }}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 11 }}>{t('quedan', 'left')} {d.quedan}</Text>
+              </View>
+              <Text style={{ fontFamily: F.negrita, fontSize: 52, letterSpacing: -2, color: '#FFFFFF' }}>{a ? `-${a}%` : d.tipo === 'sorpresa' ? '¿?' : precio(d.precio) || 'DROP'}</Text>
+            </View>
+            <View style={{ padding: 14, gap: 2 }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 11, letterSpacing: 0.6, color: C.rojoTexto, textTransform: 'uppercase' }} numberOfLines={1}>{(paraTi[k] && paraTi[k].porque) || cuad(d.cuadras)}</Text>
+              <Text style={{ fontFamily: F.negrita, fontSize: 22, letterSpacing: -0.5 }} numberOfLines={1}>{d.local_nombre}</Text>
+              <Text style={{ fontFamily: F.media, fontSize: 14, color: '#444444' }} numberOfLines={2}>{d.frase || d.titulo} · {cuad(d.cuadras)}</Text>
+            </View>
+          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingBottom: 12 }}>
+            <Pressable onPress={() => abrir(d)} accessibilityRole="button" style={{ flex: 1, height: 46, borderRadius: 14, backgroundColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 15, color: '#FFFFFF' }}>{t('Lo quiero', 'Get it')}</Text>
+            </Pressable>
+            <Reloj hasta={d.termina_at} style={{ fontFamily: F.negrita, fontSize: 15 }} />
+          </View>
+          {heroLista.length > 1 ? (
+            <View style={{ flexDirection: 'row', gap: 4, justifyContent: 'center', paddingBottom: 10 }}>
+              {heroLista.map((x, j) => <View key={x.drop_id} style={{ width: j === k ? 16 : 6, height: 4, borderRadius: 2, backgroundColor: j === k ? C.negro : '#C9C4BA' }} />)}
+            </View>
+          ) : null}
+        </View>
+      );
+    }} />
+  );
+  const botonesMomento = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
+      {Object.values(MOMENTOS).map((m) => {
+        const activo = momento.id === m.id;
+        return (
+          <Pressable key={m.id} onPress={() => setMomentoId(m.id === momentoAuto ? null : m.id)} accessibilityRole="button" accessibilityState={{ selected: activo }}
+            style={{ height: 38, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: C.negro, backgroundColor: activo ? C.negro : '#FFFFFF', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 13, color: activo ? C.amarillo : C.negro }}>{m.boton}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+  const enHero = new Set(heroLista.map((d) => d.drop_id));
+  const filaParaTiSimple = paraTi.filter((x) => !enHero.has(x.d.drop_id)).map((x) => x.d).slice(0, 10);
+  const filaCercaSimple = visibles.filter((d) => !d.lejos_marca).slice(0, 10);
+  const vacioSimple = !paraTi.length ? (
+    <View style={{ marginHorizontal: 16, marginTop: 10, padding: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, gap: 6 }}>
+      <Text style={{ fontFamily: F.negrita, fontSize: 17 }}>{t('Por ahora no hay drops cerca', 'No drops nearby right now')}</Text>
+      <Text style={{ fontFamily: F.media, fontSize: 14, color: C.gris }}>{t('Mira el mapa o elige otro barrio en Locales. Te avisamos cuando suelten uno.', 'Check the map or another area in Places.')}</Text>
+    </View>
+  ) : null;
   const dropsModernos = (
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 18, paddingTop: 20 }}>
@@ -544,7 +690,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
 
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 110 }}
+    <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: moderno && !destino && paseo ? 170 : 110 }}
       refreshControl={<RefreshControl refreshing={refrescando} onRefresh={async () => { setRefrescando(true); await alRefrescar(); setRefrescando(false); }} />}>
       {moderno ? cabeceraModerna : (
         <>
@@ -633,14 +779,13 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
             </View>
           ) : (
             <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 14 }}>
-            {CATEGORIAS.map((c) => <Pildora key={c.id} texto={tur ? categoriaTur(c.id, lang) || c.texto : c.texto} categoria={c.id} activa={filtro === c.id} onPress={() => setFiltro(c.id)} />)}
-          </ScrollView>
+          {botonesMomento}
           {enLugar ? bloqueLugar : null}
+          {bloqueHero}
+          {vacioSimple}
+          {fila('parati', t('Para ti', 'For you'), filaParaTiSimple, (d) => porqueDe[d.drop_id] || cuad(d.cuadras))}
+          {fila('cerca', t('A pasos de ti', 'Steps away'), filaCercaSimple, (d) => cuad(d.cuadras))}
           {filaLugares}
-          {dropsModernos}
-          {bloqueFrase}
-          {bloqueBarrios}
             </>
           )}
         </>
@@ -676,6 +821,14 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         </View>
       </View>
     </ScrollView>
+    {moderno && !destino && paseo && comoLlegar ? (
+      <Pressable onPress={() => { registrar(null, 'paseo'); comoLlegar({ ...paseo[paseo.length - 1], nombre: t(`Paseo de ${momento.nombre}: ${paseo.length} drops`, `${momento.nombre} walk: ${paseo.length} drops`), paradas: paseo }); }}
+        accessibilityRole="button" style={{ position: 'absolute', left: 14, right: 14, bottom: 86, minHeight: 50, borderRadius: 18, backgroundColor: C.negro, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, shadowColor: '#111111', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 8 }}>
+        <Text style={{ fontSize: 18 }}>🚶</Text>
+        <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF', flex: 1 }}>{t(`Arma mi ${momento.nombre} · ${paseo.length} paradas`, `Plan my ${momento.nombre} · ${paseo.length} stops`)}</Text>
+        <Text style={{ fontFamily: F.negrita, fontSize: 18, color: C.amarillo }}>→</Text>
+      </Pressable>
+    ) : null}
     </View>
   );
 }
