@@ -27,6 +27,20 @@ function etiquetaPara(d, hora, t, cuad) {
   return cuad(d.cuadras).toUpperCase();
 }
 
+// Tipos de comida que se reconocen en el texto del drop, para aprender gustos más finos que la categoría
+const COCINAS_CLAVE = [
+  ['sushi', ['sushi', 'roll', 'nikkei', 'gyoza']], ['pizza', ['pizza']], ['café', ['café', 'cafe', 'cortado', 'latte', 'capuccino', 'cappuccino']],
+  ['hamburguesas', ['burger', 'hamburguesa']], ['helado', ['helado', 'gelato']], ['cerveza', ['schop', 'cerveza', 'chela', 'ipa ', 'lager']],
+  ['vino', ['vino', 'copa de']], ['empanadas', ['empanada']], ['sándwiches', ['sándwich', 'sandwich', 'churrasco', 'chacarero', 'barros', 'lomito']],
+  ['pastelería', ['kuchen', 'torta', 'queque', 'pastel', 'croissant', 'medialuna', 'brownie']], ['comida peruana', ['ceviche', 'saltado', 'peruan', 'anticucho']],
+  ['comida mexicana', ['taco', 'burrito', 'quesadilla', 'mexic']], ['ramen', ['ramen']], ['vegano', ['vegan', 'vegetarian', 'veggie']],
+  ['completos', ['completo', 'italiano', 'as ']], ['pan', ['marraqueta', 'pan amasado', 'hallulla', 'panadería']], ['menú del día', ['menú', 'menu del dia', 'colación']],
+];
+export function cocinasDe(d) {
+  const txt = ` ${d.frase || ''} ${d.titulo || ''} ${d.local_nombre || ''} `.toLowerCase();
+  return COCINAS_CLAVE.filter(([, ks]) => ks.some((k) => txt.includes(k))).map(([n]) => n);
+}
+
 // Reloj que corre solo (no re-dibuja todo el Inicio cada segundo)
 function Reloj({ hasta, style }) {
   const [, setTic] = useState(0);
@@ -84,12 +98,13 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       let a = {};
       try { a = JSON.parse((await AsyncStorage.getItem('dropper.afinidad')) || '{}') || {}; } catch (e) { a = {}; }
       if (usuario && usuario.id) {
-        const { data } = await supabase.from('participaciones').select('canjeado_at, drops(locales(categoria, categorias))')
+        const { data } = await supabase.from('participaciones').select('canjeado_at, drops(titulo, frase, locales(nombre, categoria, categorias))')
           .eq('usuario_id', usuario.id).not('canjeado_at', 'is', null).order('canjeado_at', { ascending: false }).limit(60);
         (data || []).forEach((r) => {
           const l = r.drops && r.drops.locales;
           if (!l) return;
           [...new Set([l.categoria, ...(l.categorias || [])].filter(Boolean))].forEach((c) => { a[c] = (a[c] || 0) + 3; });
+          cocinasDe({ titulo: r.drops.titulo, frase: r.drops.frase, local_nombre: l.nombre }).forEach((c) => { a[`c:${c}`] = (a[`c:${c}`] || 0) + 3; });
         });
       }
       if (vivo) setAfin(a);
@@ -97,7 +112,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     return () => { vivo = false; };
   }, [usuario && usuario.id]);
   const aprender = (d, peso) => {
-    const cats = [...new Set([d.categoria, ...(d.categorias || [])].filter(Boolean))];
+    const cats = [...new Set([d.categoria, ...(d.categorias || [])].filter(Boolean)), ...cocinasDe(d).map((c) => `c:${c}`)];
     if (!cats.length) return;
     setAfin((a) => { const n = { ...a }; cats.forEach((c) => { n[c] = (n[c] || 0) + peso; }); return n; });
     AsyncStorage.getItem('dropper.afinidad').then((x) => {
@@ -235,13 +250,17 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     if (min <= 60) puntos += 2;
     if (d.quedan > 0 && d.quedan <= 3) puntos += 1.5;
     if (d.tipo === 'sorpresa' || d.tipo === 'grupal') puntos += 1;
-    const af = [...new Set([d.categoria, ...(d.categorias || [])].filter(Boolean))].reduce((t2, c) => t2 + (afin[c] || 0), 0);
+    const cocinas = cocinasDe(d);
+    const af = [...new Set([d.categoria, ...(d.categorias || [])].filter(Boolean))].reduce((t2, c) => t2 + (afin[c] || 0), 0)
+      + cocinas.reduce((t2, c) => t2 + 1.5 * (afin[`c:${c}`] || 0), 0);
+    const cocinaFav = cocinas.find((c) => (afin[`c:${c}`] || 0) >= 3);
     puntos += Math.min(3, Math.log2(1 + af)); // lo que vas aprendiendo de la persona
     if ([...momento.ancla, ...momento.despues].some((c) => tieneCategoria(d, c))) puntos += 2; // calza con el momento
     const cat = (tur ? categoriaTur(d.categoria, lang) || textoCategoria(d.categoria) : textoCategoria(d.categoria)).toLowerCase();
     const porque = a >= 25 ? t(`${a}% más barato`, `${a}% off`)
       : sigo ? t('♥ Sigues este local', '♥ You follow it')
       : gusta ? t(`Te tinca: ${cat}`, `You like ${cat}`)
+      : cocinaFav ? t(`Te gusta: ${cocinaFav}`, `You like ${cocinaFav}`)
       : af >= 6 ? t(`Vuelves seguido: ${cat}`, `You often go: ${cat}`)
       : min <= 60 ? t(`⚡ Se acaba en ${Math.max(1, min)} min`, `⚡ Ends in ${Math.max(1, min)} min`)
       : d.quedan > 0 && d.quedan <= 3 ? t(`Quedan solo ${d.quedan}`, `Only ${d.quedan} left`)
@@ -527,6 +546,30 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const enHero = new Set(heroLista.map((d) => d.drop_id));
   const filaParaTiSimple = paraTi.filter((x) => !enHero.has(x.d.drop_id)).map((x) => x.d).slice(0, 10);
   const filaCercaSimple = visibles.filter((d) => !d.lejos_marca).slice(0, 10);
+  // Más sugerencias: para el momento, de los locales que sigues, por tipo de comida que te gusta y por categoría
+  const usados = new Set([...enHero]);
+  const sinRepetir = (lista, max = 10) => { const l = lista.filter((d) => !usados.has(d.drop_id)).slice(0, max); l.forEach((d) => usados.add(d.drop_id)); return l; };
+  const ordenPorPuntos = {}; paraTi.forEach((x, k) => { ordenPorPuntos[x.d.drop_id] = k; });
+  const ordenar = (lista) => lista.slice().sort((a, b) => (ordenPorPuntos[a.drop_id] ?? 999) - (ordenPorPuntos[b.drop_id] ?? 999));
+  const cerca2 = todosDrops; // toda la ciudad: una buena sugerencia puede estar en otro barrio
+  const filasExtra = [];
+  const delMomento = ordenar(cerca2.filter((d) => momento.ancla.some((c) => tieneCategoria(d, c))));
+  if (delMomento.length >= 2) filasExtra.push({ id: 'momento', titulo: t(`Para tu ${momento.nombre}`, `For your ${momento.nombre}`), lista: sinRepetir(delMomento), etiqueta: (d) => porqueDe[d.drop_id] || cuad(d.cuadras) });
+  const deSeguidos = ordenar(cerca2.filter((d) => seguidos && seguidos.has(d.local_id)));
+  if (deSeguidos.length) filasExtra.push({ id: 'seguidos', titulo: t('De locales que sigues', 'From places you follow'), lista: sinRepetir(deSeguidos), etiqueta: (d) => `♥ ${cuad(d.cuadras)}` });
+  const cocinasFav = Object.keys(afin).filter((k) => k.startsWith('c:') && afin[k] >= 3).sort((a, b) => afin[b] - afin[a]).map((k) => k.slice(2));
+  cocinasFav.slice(0, 2).forEach((c) => {
+    const l = ordenar(cerca2.filter((d) => cocinasDe(d).includes(c)));
+    if (l.length) filasExtra.push({ id: `c-${c}`, titulo: t(`Porque te gusta: ${c}`, `Because you like ${c}`), lista: sinRepetir(l), etiqueta: (d) => cuad(d.cuadras) });
+  });
+  const catsFav = [...new Set([...activos, ...Object.keys(afin).filter((k) => !k.startsWith('c:') && afin[k] >= 4).sort((a, b) => afin[b] - afin[a])])]
+    .filter((c) => !momento.ancla.includes(c));
+  catsFav.slice(0, 2).forEach((c) => {
+    const l = ordenar(cerca2.filter((d) => tieneCategoria(d, c)));
+    const nombre = tur ? categoriaTur(c, lang) || textoCategoria(c) : textoCategoria(c);
+    if (l.length) filasExtra.push({ id: `cat-${c}`, titulo: t(`Te gusta: ${nombre}`, `You like: ${nombre}`), lista: sinRepetir(l), etiqueta: (d) => porqueDe[d.drop_id] || cuad(d.cuadras) });
+  });
+  const bloqueExtras = filasExtra.slice(0, 4).filter((f) => f.lista.length).map((f) => fila(f.id, f.titulo, f.lista, f.etiqueta));
   const vacioSimple = !paraTi.length ? (
     <View style={{ marginHorizontal: 16, marginTop: 10, padding: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, gap: 6 }}>
       <Text style={{ fontFamily: F.negrita, fontSize: 17 }}>{t('Por ahora no hay drops cerca', 'No drops nearby right now')}</Text>
@@ -784,6 +827,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
           {bloqueHero}
           {vacioSimple}
           {fila('parati', t('Para ti', 'For you'), filaParaTiSimple, (d) => porqueDe[d.drop_id] || cuad(d.cuadras))}
+          {bloqueExtras}
           {fila('cerca', t('A pasos de ti', 'Steps away'), filaCercaSimple, (d) => cuad(d.cuadras))}
           {filaLugares}
             </>

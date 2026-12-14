@@ -5,7 +5,7 @@ import { figuraDe } from './componentes';
 import { arteHtml } from './arteLocal';
 import { CSS_PINES, laminaPinHtml, tamLamina, posterPinHtml, tamPoster, separarPines } from './pinesWeb';
 import { conectarCalles, CSS_CALLES } from './callesWeb';
-import { paletaLocal, especialidad, COLOR_TIPO, urgente, etiquetaTag, centroPin, figuraPin, RUTA_PIN, filtrar, useCoordenadas, useLocalesMapa, useTiendasOsm, SelectorBarrios, FiltrosMapa, HojaMapa, traerRuta, BarraRuta, separarPuntos } from './MapaComun';
+import { paletaLocal, especialidad, COLOR_TIPO, urgente, etiquetaTag, centroPin, figuraPin, RUTA_PIN, filtrar, useCoordenadas, useLocalesMapa, useTiendasOsm, SelectorBarrios, FiltrosMapa, HojaMapa, ALTO_HOJA, traerRuta, BarraRuta, separarPuntos } from './MapaComun';
 import { caminar } from './Drop';
 import { useRumbo, pedirPermisoRumbo, brujulaGuardada, guardarBrujula } from './rumbo';
 
@@ -111,12 +111,14 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
   const seguir = useRef(true);
   // Brújula: el mapa gira con el teléfono (modo caminar: te sigue y no se arrastra)
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
+  const [hojaAbierta, setHojaAbierta] = useState(true);
+  const altoHoja = hojaAbierta ? ALTO_HOJA.abierta : ALTO_HOJA.bajada;
   const rumbo = useRumbo(brujula);
   const rumboRef = useRef(0);
   const brujulaRef = useRef(brujula);
   brujulaRef.current = brujula;
   rumboRef.current = brujula ? rumbo : 0;
-  const tapado = destino ? 90 : 320; // la hoja de abajo (o la barra de pestañas con ruta)
+  const tapado = destino ? 90 : altoHoja; // la hoja de abajo (o la barra de pestañas con ruta)
   const tapadoRef = useRef(tapado);
   tapadoRef.current = tapado;
   const aMi = (m, ll, z) => conYoAbajo(m, ll, z, rumboRef.current, tapadoRef.current);
@@ -134,6 +136,7 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
   const coords = useCoordenadas(drops);
   const locales = useLocalesMapa();
   const [sel, setSel] = useState(null);
+  useEffect(() => { if (sel) setHojaAbierta(true); }, [sel]); // al tocar un drop en el mapa, la hoja sube
   const [filtro, setFiltro] = useState('todo');
   const [cerca, setCerca] = useState(true); // zoom 16+: los locales se ven como mini láminas
   const visibles = filtrar(drops, filtro);
@@ -316,19 +319,19 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
           setBrujula(true); guardarBrujula(true); seguir.current = true; setSiguiendo(true);
           if (m) { const a = yo || pos; const z = Math.max(m.getZoom(), 17); m.setView(aMi(m, [a.lat, a.lng], z), z, { animate: false }); }
         }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula: girar el mapa con el teléfono"
-        style={{ position: 'absolute', right: 12, bottom: 386, zIndex: 950, width: 46, height: 46, borderRadius: R(14), backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 3, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
+        style={{ position: 'absolute', right: 12, bottom: altoHoja + 66, zIndex: 950, width: 46, height: 46, borderRadius: R(14), backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 3, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontSize: 20, transform: [{ rotate: `${-rumbo}deg` }] }}>🧭</Text>
       </Pressable>
       <SelectorBarrios barrios={barrios} vista={vista} alElegir={irA} />
       {yo ? (
         <Pressable onPress={() => irA(null)} accessibilityRole="button" accessibilityLabel="Ir a mi ubicación"
-          style={{ position: 'absolute', right: 12, bottom: 330, zIndex: 950, width: 46, height: 46, borderRadius: R(14), backgroundColor: siguiendo ? '#1D4ED8' : C.negro, borderWidth: 3, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ position: 'absolute', right: 12, bottom: altoHoja + 10, zIndex: 950, width: 46, height: 46, borderRadius: R(14), backgroundColor: siguiendo ? '#1D4ED8' : C.negro, borderWidth: 3, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: '#1D4ED8', borderWidth: 3, borderColor: '#FFFFFF' }} />
         </Pressable>
       ) : null}
       <FiltrosMapa drops={drops} filtro={filtro} alElegir={(f) => { setFiltro(f); setSel(null); }} arriba={barrios.length > 1 ? 58 : 10} />
       {destino ? <BarraRuta destino={destino} ruta={ruta} yo={yo || pos} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} /> : null}
-      {destino ? null : <HojaMapa drops={visibles} pos={pos} sel={sel} alAbrir={alAbrir} coords={coords} alComoLlegar={alComoLlegarMapa} />}
+      {destino ? null : <HojaMapa drops={visibles} pos={pos} sel={sel} alAbrir={alAbrir} coords={coords} alComoLlegar={alComoLlegarMapa} abierta={hojaAbierta} alAlternar={setHojaAbierta} />}
     </View>
   );
 }

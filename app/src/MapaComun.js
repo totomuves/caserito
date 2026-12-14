@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import { supabase, leerPunto } from './supabase';
 import { C, F, letrista, precio, cuadras, textoCategoria, R, ESTILO, sobrio } from './tema';
 import { caminar } from './Drop';
@@ -172,10 +172,27 @@ export function useLocalesMapa() {
 }
 
 // Aviso sin ubicación + hoja de abajo con el drop elegido o el más cercano
-export function HojaMapa({ drops, pos, sel, alAbrir, coords = {}, alComoLlegar = null }) {
+// Alto de la hoja de abajo del mapa (abierta o bajada), para correr los botones y tu punto azul
+export const ALTO_HOJA = { abierta: 320, bajada: 140 };
+
+export function HojaMapa({ drops, pos, sel, alAbrir, coords = {}, alComoLlegar = null, abierta = true, alAlternar = () => {} }) {
   const cercano = sel || [...drops].sort((a, b) => a.cuadras - b.cuadras)[0];
   const { tur, lang, t, cuad } = useIdioma();
   const destino = cercano && coords[cercano.local_id];
+  // Se baja o se sube deslizando la manija (o tocándola), como en Maps
+  const alternar = useRef(alAlternar);
+  alternar.current = alAlternar;
+  const abiertaRef = useRef(abierta);
+  abiertaRef.current = abierta;
+  const gesto = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 6,
+    onPanResponderRelease: (_, g) => {
+      if (g.dy > 25) alternar.current(false);
+      else if (g.dy < -25) alternar.current(true);
+      else if (Math.abs(g.dy) < 6 && Math.abs(g.dx) < 6) alternar.current(!abiertaRef.current);
+    },
+  })).current;
   return (
     <>
       {pos.aprox && (
@@ -184,12 +201,15 @@ export function HojaMapa({ drops, pos, sel, alAbrir, coords = {}, alComoLlegar =
         </View>
       )}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1000, backgroundColor: C.papel, borderTopLeftRadius: R(26), borderTopRightRadius: R(26), borderTopWidth: 2.5, borderColor: C.borde, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 92, gap: 10 }}>
-        <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.negro, opacity: 0.25 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <Text style={{ ...letrista, fontSize: 20 }}>{sel ? t('ESTE DROP', 'ESTE DROP') : t('MÁS CERCA DE TI', 'MÁS CERCA · CLOSEST')}</Text>
-          <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.gris }}>{drops.length} {drops.length === 1 ? t('drop activo', 'drop live') : t('drops activos', 'drops live')}</Text>
+        <View {...gesto.panHandlers} accessibilityRole="button" accessibilityState={{ expanded: abierta }} accessibilityLabel={abierta ? t('Bajar la hoja y ver solo el mapa', 'Hide panel') : t('Subir la hoja', 'Show panel')}
+          style={{ gap: 8, paddingTop: 2, paddingBottom: 2, cursor: 'grab' }}>
+          <View style={{ alignSelf: 'center', width: 48, height: 5, borderRadius: 3, backgroundColor: C.negro, opacity: 0.3 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+            <Text style={{ ...letrista, fontSize: 20 }}>{sel ? t('ESTE DROP', 'ESTE DROP') : t('MÁS CERCA DE TI', 'MÁS CERCA · CLOSEST')}</Text>
+            <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.gris }}>{abierta ? '' : '▲ '}{drops.length} {drops.length === 1 ? t('drop activo', 'drop live') : t('drops activos', 'drops live')}</Text>
+          </View>
         </View>
-        {cercano ? (
+        {!abierta ? null : cercano ? (
           <Pressable onPress={() => alAbrir(cercano)} style={{ backgroundColor: '#FFFFFF', borderWidth: 2.5, borderColor: C.borde, borderRadius: R(16), padding: 14, gap: 7, shadowColor: C.sombra, shadowOffset: { width: 3, height: 3 }, shadowOpacity: 1, shadowRadius: 0, elevation: 3 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
               <Text style={{ fontFamily: F.negrita, fontSize: 12, color: COLOR_TIPO[cercano.tipo] || C.rojoTexto, textTransform: 'uppercase', flexShrink: 1 }}>{tur ? categoriaTur(cercano.categoria, lang) || textoCategoria(cercano.categoria) : textoCategoria(cercano.categoria)} · {t('quedan', 'quedan')} {cercano.quedan}</Text>

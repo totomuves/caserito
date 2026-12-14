@@ -7,7 +7,7 @@ import { C, letrista, cuadras, textoCategoria, ESTILO as SKIN } from './tema';
 import { figuraDe } from './componentes';
 import { ArteLocal } from './arteLocal';
 import { LaminaPin, PosterPin } from './pinesNativo';
-import { paletaLocal, especialidad, COLOR_TIPO, urgente, etiquetaTag, centroPin, figuraPin, RUTA_PIN, filtrar, useCoordenadas, useLocalesMapa, SelectorBarrios, FiltrosMapa, HojaMapa, traerRuta, BarraRuta, separarCoords } from './MapaComun';
+import { paletaLocal, especialidad, COLOR_TIPO, urgente, etiquetaTag, centroPin, figuraPin, RUTA_PIN, filtrar, useCoordenadas, useLocalesMapa, SelectorBarrios, FiltrosMapa, HojaMapa, ALTO_HOJA, traerRuta, BarraRuta, separarCoords } from './MapaComun';
 import { caminar } from './Drop';
 import { useRumbo, brujulaGuardada, guardarBrujula } from './rumbo';
 
@@ -44,6 +44,8 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
   const [ruta, setRuta] = useState(null);
   const [siguiendo, setSiguiendo] = useState(true);
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
+  const [hojaAbierta, setHojaAbierta] = useState(true);
+  const altoHoja = hojaAbierta ? ALTO_HOJA.abierta : ALTO_HOJA.bajada;
   const rumbo = useRumbo(brujula);
   useEffect(() => { if (mapa.current) mapa.current.animateCamera({ heading: brujula ? rumbo : 0 }, { duration: 250 }); }, [rumbo, brujula]);
   const desde = yo || pos;
@@ -72,6 +74,7 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
   const locales = useLocalesMapa();
   const conDrop = new Set(drops.map((d) => d.local_id));
   const [sel, setSel] = useState(null);
+  useEffect(() => { if (sel) setHojaAbierta(true); }, [sel]); // al tocar un drop en el mapa, la hoja sube
   const [filtro, setFiltro] = useState('todo');
   const [cerca, setCerca] = useState(true);
   const [region, setRegion] = useState(null);
@@ -80,7 +83,7 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
 
   return (
     <View style={{ flex: 1, zIndex: 0 }}>
-      <MapView ref={mapa} onPanDrag={() => siguiendo && setSiguiendo(false)} followsUserLocation={siguiendo} onUserLocationChange={(e) => { const c = e.nativeEvent.coordinate; if (siguiendo && c && mapa.current) mapa.current.animateCamera({ center: { latitude: c.latitude, longitude: c.longitude } }, { duration: 400 }); }} onRegionChangeComplete={(r) => { setCerca(r.latitudeDelta < 0.012); setRegion(r); }} onLayout={(e) => setTam({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} mapPadding={(() => { const H = (tam && tam.h) || 0; const B = destino ? 90 : 320; const obj = Math.max(H / 2, Math.min(H * 0.75, H - B - 50)); return { top: Math.max(0, Math.round(2 * obj - H + B)), right: 0, bottom: B, left: 0 }; })()} style={{ flex: 1, backgroundColor: SKIN === 'moderno' ? '#FFFFFF' : '#FFF3B0' }} showsUserLocation customMapStyle={SKIN === 'moderno' ? ESTILO_MODERNO : ESTILO} showsPointsOfInterest={false}
+      <MapView ref={mapa} onPanDrag={() => siguiendo && setSiguiendo(false)} followsUserLocation={siguiendo} onUserLocationChange={(e) => { const c = e.nativeEvent.coordinate; if (siguiendo && c && mapa.current) mapa.current.animateCamera({ center: { latitude: c.latitude, longitude: c.longitude } }, { duration: 400 }); }} onRegionChangeComplete={(r) => { setCerca(r.latitudeDelta < 0.012); setRegion(r); }} onLayout={(e) => setTam({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} mapPadding={(() => { const H = (tam && tam.h) || 0; const B = destino ? 90 : altoHoja; const obj = Math.max(H / 2, Math.min(H * 0.75, H - B - 50)); return { top: Math.max(0, Math.round(2 * obj - H + B)), right: 0, bottom: B, left: 0 }; })()} style={{ flex: 1, backgroundColor: SKIN === 'moderno' ? '#FFFFFF' : '#FFF3B0' }} showsUserLocation customMapStyle={SKIN === 'moderno' ? ESTILO_MODERNO : ESTILO} showsPointsOfInterest={false}
         initialRegion={{ latitude: pos.lat, longitude: pos.lng, latitudeDelta: 0.012, longitudeDelta: 0.012 }}>
         {barrios.map((b) => (
           <Polygon key={b.id} coordinates={puntosDe(b.limite).map((p) => ({ latitude: p.lat, longitude: p.lng }))}
@@ -121,19 +124,19 @@ export default function Mapa({ drops, pos, yo = null, alAbrir, barrios = [], vis
         ) : null}
       </MapView>
       <Pressable onPress={() => { guardarBrujula(!brujula); setBrujula(!brujula); setSiguiendo(true); }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula"
-        style={{ position: 'absolute', right: 12, bottom: 386, zIndex: 950, width: 46, height: 46, borderRadius: 14, backgroundColor: brujula ? C.amarillo : '#FFFFFF', borderWidth: 2, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
+        style={{ position: 'absolute', right: 12, bottom: altoHoja + 66, zIndex: 950, width: 46, height: 46, borderRadius: 14, backgroundColor: brujula ? C.amarillo : '#FFFFFF', borderWidth: 2, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontSize: 20 }}>🧭</Text>
       </Pressable>
       {!siguiendo ? (
         <Pressable onPress={() => setSiguiendo(true)} accessibilityRole="button" accessibilityLabel="Seguir mi ubicación"
-          style={{ position: 'absolute', right: 12, bottom: 330, zIndex: 950, width: 46, height: 46, borderRadius: 14, backgroundColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ position: 'absolute', right: 12, bottom: altoHoja + 10, zIndex: 950, width: 46, height: 46, borderRadius: 14, backgroundColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: '#1D4ED8', borderWidth: 3, borderColor: '#FFFFFF' }} />
         </Pressable>
       ) : null}
       {destino ? <BarraRuta destino={destino} ruta={ruta} yo={desde} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} /> : null}
       <SelectorBarrios barrios={barrios} vista={vista} alElegir={irA} />
       <FiltrosMapa drops={drops} filtro={filtro} alElegir={(f) => { setFiltro(f); setSel(null); }} arriba={barrios.length > 1 ? 58 : 10} />
-      {destino ? null : <HojaMapa drops={visibles} pos={pos} sel={sel} alAbrir={alAbrir} coords={coords} alComoLlegar={alComoLlegarMapa} />}
+      {destino ? null : <HojaMapa drops={visibles} pos={pos} sel={sel} alAbrir={alAbrir} coords={coords} alComoLlegar={alComoLlegarMapa} abierta={hojaAbierta} alAlternar={setHojaAbierta} />}
     </View>
   );
 }
