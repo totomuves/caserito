@@ -156,6 +156,11 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   // Lo que la app aprende de ti: categorías que abres, a las que vas y donde canjeas (pesa más con el tiempo)
   const [momentoId, setMomentoId] = useState(null);
   const [lugarCerrado, setLugarCerrado] = useState(null);
+  // Si elegiste una categoría (ej. Diseño) y en esta zona ya no hay drops de ella, vuelve a "Todos" (si no, el Inicio queda vacío)
+  useEffect(() => {
+    if (filtro === 'todo' || filtro.startsWith('m:')) return;
+    if (!drops.some((d) => d.categoria === filtro)) setFiltro('todo');
+  }, [filtro, drops]);
   const [verBarrios, setVerBarrios] = useState(false);
   const [afin, setAfin] = useState({});
   useEffect(() => {
@@ -733,7 +738,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     }} />
   );
   // Botonera: Todos · momentos del día · categorías de los locales con drops en la zona (Diseño, Ropa…)
-  const catsZona = [...new Set(drops.map((d) => d.categoria).filter((c) => c && !DE_COMIDA.includes(c)))];
+  const catsZona = [...new Set([...drops.map((d) => d.categoria).filter((c) => c && !DE_COMIDA.includes(c)), ...(filtro !== 'todo' && !filtro.startsWith('m:') ? [filtro] : [])])];
   const chip = (key, texto, activo, onPress) => (
     <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: activo }}
       style={{ height: 38, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: C.negro, backgroundColor: activo ? C.negro : '#FFFFFF', justifyContent: 'center' }}>
@@ -795,7 +800,12 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       { texto: t('Ver barrio →', 'See area →'), onPress: () => { alVisitar(g.barrio); scroll.current && scroll.current.scrollTo({ y: 0, animated: true }); } }));
   const vacioSimple = !paraTi.length ? (
     <View style={{ marginHorizontal: 16, marginTop: 10, padding: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, gap: 6 }}>
-      <Text style={{ fontFamily: F.negrita, fontSize: 17 }}>{t('Por ahora no hay drops cerca', 'No drops nearby right now')}</Text>
+      <Text style={{ fontFamily: F.negrita, fontSize: 17 }}>{filtro !== 'todo' && drops.length ? t('Nada con este filtro ahora', 'Nothing with this filter') : t('Por ahora no hay drops cerca', 'No drops nearby right now')}</Text>
+      {filtro !== 'todo' && drops.length ? (
+        <Pressable onPress={() => { setFiltro('todo'); setMomentoId(null); }} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 14, color: C.azul, textDecorationLine: 'underline' }}>{t(`Ver todos (${drops.length})`, `See all (${drops.length})`)}</Text>
+        </Pressable>
+      ) : null}
       <Text style={{ fontFamily: F.media, fontSize: 14, color: C.gris }}>{t('Mira el mapa o elige otro barrio en Locales. Te avisamos cuando suelten uno.', 'Check the map or another area in Places.')}</Text>
     </View>
   ) : null;
