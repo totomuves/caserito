@@ -495,19 +495,32 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       return (
         <View style={{ marginHorizontal: 14, marginTop: 6, borderRadius: R(24), overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.negro }}>
           <Pressable onPress={() => elegirDrop(d)} accessibilityRole="button" accessibilityLabel={`${d.local_nombre}, ${d.frase || d.titulo}`}>
-            <View style={{ height: 132, backgroundColor: COLORES_HERO[k % 3], alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              {(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url ? (
-                <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0.35 }}>
-                  <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={400} alto={132} borde={false} imagen={(d.tipo !== 'sorpresa' && d.foto_url) || d.lamina_url} />
+            <View style={{ height: 168, backgroundColor: COLORES_HERO[k % 3], overflow: 'hidden' }}>
+              {d.tipo !== 'sorpresa' && d.foto_url ? (
+                // Foto del drop a todo el ancho
+                <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+                  <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={420} alto={168} borde={false} imagen={d.foto_url} />
                 </View>
-              ) : null}
+              ) : (
+                // La lámina del local, como carta, y el precio al lado
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 16 }}>
+                  <View style={{ width: 104, height: 136, borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: C.negro, transform: [{ rotate: '-4deg' }], alignItems: 'center', justifyContent: 'center' }}>
+                    <ArteLocal id={d.local_id} categoria={d.categoria} pista={d.local_nombre} ancho={104} alto={136} borde={false} imagen={d.tipo === 'sorpresa' ? null : d.lamina_url} />
+                  </View>
+                  <Text style={{ flex: 1, textAlign: 'center', fontFamily: F.negrita, fontSize: 46, letterSpacing: -2, color: '#FFFFFF' }} numberOfLines={1} adjustsFontSizeToFit>{a ? `-${a}%` : d.tipo === 'sorpresa' ? '¿?' : precio(d.precio) || 'DROP'}</Text>
+                </View>
+              )}
               <View style={{ position: 'absolute', left: 12, top: 12, backgroundColor: C.negro, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 }}>
                 <Text style={{ fontFamily: F.negrita, fontSize: 11, color: C.amarillo }}>{k === 0 ? t('LO MEJOR AHORA', 'BEST RIGHT NOW') : t('PARA TI', 'FOR YOU')}</Text>
               </View>
               <View style={{ position: 'absolute', right: 12, top: 12, backgroundColor: '#FFFFFF', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 }}>
                 <Text style={{ fontFamily: F.negrita, fontSize: 11 }}>{t('quedan', 'left')} {d.quedan}</Text>
               </View>
-              <Text style={{ fontFamily: F.negrita, fontSize: 52, letterSpacing: -2, color: '#FFFFFF' }}>{a ? `-${a}%` : d.tipo === 'sorpresa' ? '¿?' : precio(d.precio) || 'DROP'}</Text>
+              {d.tipo !== 'sorpresa' && d.foto_url ? (
+                <View style={{ position: 'absolute', right: 12, bottom: 12, backgroundColor: C.amarillo, borderRadius: 14, borderWidth: 1, borderColor: C.negro, paddingHorizontal: 12, paddingVertical: 4 }}>
+                  <Text style={{ fontFamily: F.negrita, fontSize: 24, letterSpacing: -0.8 }}>{a ? `-${a}%` : precio(d.precio) || 'DROP'}</Text>
+                </View>
+              ) : null}
             </View>
             <View style={{ padding: 14, gap: 2 }}>
               <Text style={{ fontFamily: F.negrita, fontSize: 11, letterSpacing: 0.6, color: C.rojoTexto, textTransform: 'uppercase' }} numberOfLines={1}>{(paraTi[k] && paraTi[k].porque) || cuad(d.cuadras)}</Text>
