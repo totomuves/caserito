@@ -125,6 +125,19 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     }, () => {});
   }, [idsDrops]);
   const { height: altoPantalla } = useWindowDimensions();
+  // Mis drops: a los que me sumé (para que la cabecera me guíe hasta la puerta)
+  const [mios, setMios] = useState([]);
+  const distanciaInicial = React.useRef({});
+  useEffect(() => {
+    if (!usuario || !usuario.id) return undefined;
+    let vivo = true;
+    const traer = () => supabase.from('participaciones').select('drop_id, anotado_at, canjeado_at')
+      .eq('usuario_id', usuario.id).order('anotado_at', { ascending: false }).limit(15)
+      .then(({ data }) => { if (vivo && data) setMios(data); }, () => {});
+    traer();
+    const id = setInterval(traer, 15000);
+    return () => { vivo = false; clearInterval(id); };
+  }, [usuario && usuario.id, idsDrops]);
   // Lo que la app aprende de ti: categorías que abres, a las que vas y donde canjeas (pesa más con el tiempo)
   const [momentoId, setMomentoId] = useState(null);
   const [verBarrios, setVerBarrios] = useState(false);
@@ -356,10 +369,75 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   ) : null;
   const hora12 = (d) => new Date(d.termina_at).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
   const cercanos = drops.filter((d) => d.dentro_del_radio || d.cuadras <= 2).length;
+  // La cabecera amarilla es donde Dropper te habla: si te sumaste a un drop, te guía hasta la puerta
+  const ahoraMs = Date.now();
+  const guia = (() => {
+    const canje = mios.find((p) => p.canjeado_at && ahoraMs - new Date(p.canjeado_at).getTime() < 90000);
+    if (canje) {
+      const d = todosDrops.find((x) => x.drop_id === canje.drop_id);
+      return { estado: 'canjeado', bg: C.azul, tinta: '#FFFFFF', claro: true, etiqueta: t('¡CANJEADO!', 'REDEEMED!'),
+        texto: t(`Ganaste la lámina de ${d ? d.local_nombre : 'este local'}. ¡Que lo disfrutes!`, `You got the ${d ? d.local_nombre : ''} card. Enjoy!`),
+        botones: [{ texto: t('Ver mi álbum', 'My album'), fondo: '#FFFFFF', color: C.negro, onPress: alVerAlbum }] };
+    }
+    const sumado = mios.map((p) => ({ p, d: todosDrops.find((x) => x.drop_id === p.drop_id) }))
+      .find((x) => x.d && !x.p.canjeado_at && new Date(x.d.termina_at).getTime() > ahoraMs);
+    if (!sumado) return null;
+    const d = sumado.d;
+    const pt = coords[d.local_id];
+    const m = pt && pos && !pos.aprox ? Math.hypot((pt.lat - pos.lat) * 111320, (pt.lng - pos.lng) * 93000) : (d.cuadras || 1) * 100;
+    if (!distanciaInicial.current[d.drop_id]) distanciaInicial.current[d.drop_id] = Math.max(m, 60);
+    const avance = m <= 30 ? 1 : Math.max(0.06, Math.min(0.95, 1 - m / distanciaInicial.current[d.drop_id]));
+    const min = Math.max(1, Math.round(m / 80));
+    const cuadrasTxt = m < 150 ? t('a 1 cuadra', '1 block away') : t(`a ${Math.round(m / 100)} cuadras`, `${Math.round(m / 100)} blocks away`);
+    const ruta = pt && comoLlegar ? () => comoLlegar({ ...pt, nombre: d.local_nombre }) : null;
+    const meta = t(`⏱ queda ${Math.max(1, minutosQuedan(d))} min · ${d.quedan} cupos`, `⏱ ${Math.max(1, minutosQuedan(d))} min left · ${d.quedan} left`);
+    if (m <= 30 || d.dentro_del_radio) {
+      return { estado: 'puerta', d, bg: C.negro, tinta: C.amarillo, claro: true, etiqueta: t('📳 ESTÁS EN LA PUERTA', '📳 YOU’RE AT THE DOOR'),
+        texto: t(`Entra a ${d.local_nombre} y muestra tu código en caja.`, `Go into ${d.local_nombre} and show your code.`), avance: 1, meta,
+        botones: [{ texto: t('Mostrar mi QR', 'Show my QR'), fondo: C.amarillo, color: C.negro, onPress: () => alAbrir(d) }] };
+    }
+    const botones = [
+      ...(ruta ? [{ texto: t('🚶 Cómo llegar', '🚶 Directions'), fondo: C.negro, color: '#FFFFFF', onPress: ruta, ancho: true }] : []),
+      { texto: t('Ver drop', 'See drop'), fondo: '#FFFFFF', color: C.negro, onPress: () => alAbrir(d) },
+    ];
+    if (m <= 100) {
+      return { estado: 'llegando', d, bg: C.rojo, tinta: '#FFFFFF', claro: true, etiqueta: t('¡YA CASI!', 'ALMOST THERE!'),
+        texto: t(`${d.local_nombre} está ${cuadrasTxt}. Llegas en ${min} min.`, `${d.local_nombre} is ${cuadrasTxt}.`), avance, meta, botones };
+    }
+    return { estado: 'camino', d, bg: fondoBanner('cabecera'), tinta: tintaBanner('cabecera'), claro: !bannerClaro('cabecera'), etiqueta: t(`TE SUMASTE A ${d.local_nombre.toUpperCase()}`, `YOU JOINED ${d.local_nombre.toUpperCase()}`),
+      texto: t(`Vas en camino: ${cuadrasTxt} · ${min} min.`, `On your way: ${cuadrasTxt} · ${min} min.`), avance, meta, botones };
+  })();
+  const estadoGuia = guia ? guia.estado : null;
+  const bloqueGuia = guia ? (
+    <View style={{ marginTop: 10, gap: 10 }}>
+      <Text style={{ fontFamily: F.negrita, fontSize: 12, letterSpacing: 0.8, color: guia.tinta }}>{guia.etiqueta}</Text>
+      <Text style={{ fontFamily: F.negrita, fontSize: 26, lineHeight: 28, letterSpacing: -0.8, color: guia.tinta }}>{guia.texto}</Text>
+      {guia.avance ? (
+        <View style={{ gap: 4 }}>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.45)', overflow: 'hidden' }}>
+            <View style={{ height: 8, width: `${Math.round(guia.avance * 100)}%`, backgroundColor: guia.estado === 'puerta' ? C.amarillo : C.negro }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 11, color: guia.tinta }}>{t('Tú', 'You')}</Text>
+            <Text style={{ fontFamily: F.negrita, fontSize: 11, color: guia.tinta }}>{guia.meta}</Text>
+            <Text style={{ fontFamily: F.negrita, fontSize: 11, color: guia.tinta }} numberOfLines={1}>{guia.d.local_nombre}</Text>
+          </View>
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {guia.botones.map((b) => (
+          <Pressable key={b.texto} onPress={b.onPress} accessibilityRole="button"
+            style={{ flex: b.ancho || guia.botones.length === 1 ? 1 : 0, minHeight: 44, paddingHorizontal: 16, borderRadius: 14, backgroundColor: b.fondo, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 14, color: b.color }}>{b.texto}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  ) : null;
   const cabeceraModerna = (
-    <View style={{ backgroundColor: fondoBanner('cabecera'), paddingHorizontal: 18, paddingTop: 12, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+    <Tintineo activo={estadoGuia === 'puerta'} style={{ backgroundColor: guia ? guia.bg : fondoBanner('cabecera'), paddingHorizontal: 18, paddingTop: 12, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Logo ancho={132} claro={!bannerClaro('cabecera')} />
+        <Logo ancho={132} claro={guia ? guia.claro : !bannerClaro('cabecera')} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Pressable onPress={() => setVerIdiomas(!verIdiomas)} accessibilityRole="button" accessibilityLabel="Idioma · Language"
             style={{ height: 36, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tur ? C.negro : '#FFFFFF', justifyContent: 'center' }}>
@@ -372,6 +450,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         </View>
       </View>
       {verIdiomas ? <SelectorIdioma alElegir={() => setVerIdiomas(false)} style={{ paddingTop: 10 }} /> : null}
+      {guia ? bloqueGuia : (<>
       <Text style={{ fontFamily: F.negrita, fontSize: 26, lineHeight: 28, letterSpacing: -0.8, marginTop: 12, color: tintaBanner('cabecera') }}>
         {`${momento.saludo}${apodo ? `, ${apodo}` : ''}.`}{'\n'}
         {pos && pos.aprox ? t('Activa tu ubicación para ver lo que tienes cerca.', 'Turn on location to see what’s near.') : lejos ? t(barrioLejos ? `Nada a ${textoRadio}: mira lo de ${barrioLejos}.` : `Nada a ${textoRadio}: mira lo más cercano.`, `Nothing within ${textoRadio}: mira lo más cercano.`) : drops.length ? t(`${drops.length} ${drops.length === 1 ? 'drop' : 'drops'} a menos de ${textoRadio}.`, `${drops.length} drops within ${textoRadio}.`) : t('Hoy el barrio está tranquilo.', 'El barrio está tranqui today.')}
@@ -387,7 +466,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
           <SelectorBarrios barrios={barrios} vista={visita} alElegir={(x) => { alVisitar(x); setVerBarrios(false); }} flotante={false} />
         </View>
       ) : null}
-    </View>
+      </>)}
+    </Tintineo>
   );
   const tarjetaDrop = (d) => {
             const p = coords[d.local_id];
