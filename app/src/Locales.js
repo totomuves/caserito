@@ -198,13 +198,6 @@ function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, a
         </Text>
         {l.direccion ? <Text style={{ fontFamily: F.negrita, fontSize: 14, color: C.negro }}>📍 {l.direccion}</Text> : null}
       </View>
-      {/* Parte blanca: la lámina grande */}
-      <View style={{ alignItems: 'center', paddingTop: 22, paddingBottom: 6 }}>
-        <View style={{ width: 230, height: 300, borderRadius: 16, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: C.negro, alignItems: 'center', justifyContent: 'center',
-          shadowColor: '#111111', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 8, height: 8 }, elevation: 6, transform: [{ rotate: '-2deg' }] }}>
-          <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={230} alto={300} borde={false} imagen={l.logo_url} />
-        </View>
-      </View>
       <View style={{ paddingHorizontal: 18, paddingTop: 14, gap: 10 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, borderRadius: 16, padding: 10 }}>
@@ -272,6 +265,14 @@ function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, a
             ) : null}
           </View>
         ))}
+      </View>
+      {/* La lámina del local, grande, después de lo que dicen */}
+      <View style={{ alignItems: 'center', paddingTop: 26, paddingBottom: 10, gap: 10 }}>
+        <Text style={{ fontFamily: F.negrita, fontSize: 18, alignSelf: 'flex-start', paddingHorizontal: 18 }}>{t('Su lámina', 'Its card')}</Text>
+        <View style={{ width: 230, height: 300, borderRadius: 16, overflow: 'hidden', backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: C.negro, alignItems: 'center', justifyContent: 'center',
+          shadowColor: '#111111', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 8, height: 8 }, elevation: 6, transform: [{ rotate: '-2deg' }] }}>
+          <ArteLocal id={l.id} categoria={l.categoria} pista={l.nombre} ancho={230} alto={300} borde={false} imagen={l.logo_url} />
+        </View>
       </View>
     </ScrollView>
   );
