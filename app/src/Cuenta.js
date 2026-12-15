@@ -100,7 +100,7 @@ export default function Cuenta({ usuario, alAyuda, radio = 3000, alCambiarRadio 
       {ESTILO === 'moderno' ? <><Posters t={t} /><Honor usuario={usuario} t={t} /></> : null}
 
       {/* Pie: lo legal y el contacto (mismas páginas que dropper.site) */}
-      <View style={{ marginHorizontal: 16, marginTop: 24, marginBottom: 8, backgroundColor: C.negro, borderRadius: R(24), padding: 18, gap: 12 }}>
+      <View style={{ marginHorizontal: 16, marginTop: 24, marginBottom: 8, backgroundColor: C.amarillo, borderRadius: R(24), borderWidth: 2, borderColor: C.negro, padding: 18, gap: 12 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {[
             ['/bases/', t('Bases de los drops', 'Drop rules')],
@@ -110,12 +110,12 @@ export default function Cuenta({ usuario, alAyuda, radio = 3000, alCambiarRadio 
             ['/locales/', t('Suma tu local', 'Add your place')],
           ].map(([ruta, texto]) => (
             <Pressable key={ruta} onPress={() => Linking.openURL(`https://dropper.site${ruta}`)} accessibilityRole="link"
-              style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#333333', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF' }}>{texto}</Text>
+              style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 12, borderWidth: 2, borderColor: C.negro, backgroundColor: '#FFFFFF', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.negro }}>{texto}</Text>
             </Pressable>
           ))}
         </View>
-        <Text style={{ fontFamily: F.media, fontSize: 12, color: '#999999' }}>© {new Date().getFullYear()} Dropper · Santiago de Chile</Text>
+        <Text style={{ fontFamily: F.media, fontSize: 12, color: C.negro }}>© {new Date().getFullYear()} Dropper · Santiago de Chile</Text>
       </View>
     </ScrollView>
   );
