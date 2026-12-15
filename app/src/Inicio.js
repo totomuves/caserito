@@ -1114,27 +1114,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         </>
       )}
 
-      <View style={{ marginTop: 18 }}>
-        <Ola color={fondoBanner('aprendio')} abajo={false} />
-        <View style={{ backgroundColor: fondoBanner('aprendio'), paddingHorizontal: 16, paddingBottom: 20, gap: 10 }}>
-          <Text style={{ ...letrista, fontSize: 21, color: acentoBanner('aprendio') }}>{t('DROPPER APRENDIÓ QUE…', "DROPPER APRENDIÓ QUE…")}</Text>
-          {gustos.length === 0 ? (
-            <Text style={{ fontFamily: F.normal, fontSize: 14, color: tintaBanner('aprendio') }}>{t('Todavía te estamos conociendo. Súmate a un drop y aquí aparece lo que te tinca.', "Todavía te estamos conociendo. Súmate a un drop y tus gustos show up here.")}</Text>
-          ) : (
-            <>
-              <Text style={{ fontFamily: F.normal, fontSize: 13, color: tintaBanner('aprendio') }}>{t('Con esto elegimos qué mostrarte primero. Toca uno para apagarlo.', "Con esto te mostramos lo bueno first. Toca uno para apagarlo.")}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {gustos.map((g) => (
-                  <Pressable key={g.id} onPress={() => alternar(g)} accessibilityRole="switch" accessibilityState={{ checked: g.activo }}
-                    style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, borderWidth: 2.5, borderColor: C.borde, backgroundColor: g.activo ? C.papel : 'transparent', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: F.negrita, fontSize: 13, textDecorationLine: g.activo ? 'none' : 'line-through' }}>{g.etiqueta}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          )}
-        </View>
-      </View>
+      {/* "Dropper aprendió que…" quedó oculto: lo aprendido se nota solo en las sugerencias */}
       <Pie style={{ marginBottom: 20 }} />
     </ScrollView>
     {moderno && !destino && paseo && comoLlegar ? (
