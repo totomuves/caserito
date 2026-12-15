@@ -19,7 +19,7 @@ import { C, F, BARRIO_ITALIA, R, tieneCategoria } from './src/tema';
 import { IdiomaProvider, useIdioma } from './src/idioma';
 import Inicio from './src/Inicio';
 import Locales, { FichaLocal } from './src/Locales';
-import { useVozACasa } from './src/ACasa';
+import { useVozACasa, HojaApuro } from './src/ACasa';
 import Mapa from './src/Mapa';
 import Album from './src/Album';
 import Drop from './src/Drop';
@@ -217,7 +217,8 @@ function Caserito() {
     return () => { vivo = false; clearInterval(t); };
   }, [usuario, posBusqueda && Math.round(posBusqueda.lat * 100), posBusqueda && Math.round(posBusqueda.lng * 100)]);
   // Camino a casa a pie: voz con indicaciones y ánimo según el ritmo
-  useVozACasa(destino, pos, () => setDestino(null));
+  const [apuro, setApuro] = useState(false);
+  useVozACasa(destino, pos, () => setDestino(null), () => setApuro(true));
 
   // Grupales por ronda: mientras estás en una ronda abierta, la app avisa cada 30 s si sigues en el local
   const ultimoAviso = useRef(0);
@@ -415,6 +416,7 @@ function Caserito() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" backgroundColor={C.amarillo} />
+      <HojaApuro visible={apuro} alCerrar={() => setApuro(false)} pos={pos} />
       <SafeAreaView key={estilo} style={{ flex: 1, backgroundColor: C.amarillo }} edges={['top']}>
         <View style={{ flex: 1, backgroundColor: C.crema }}>
           {error ? (

@@ -1,7 +1,8 @@
 // Llévame a casa: a pie con voz (si es cerca) o abriendo tu app de taxi con tu casa como destino.
 // La casa se guarda solo en el teléfono (AsyncStorage), nunca en Supabase.
 import React, { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, F } from './tema';
 import { useIdioma } from './idioma';
@@ -9,6 +10,7 @@ import { traerRuta, proximoPaso } from './MapaComun';
 
 const CLAVE_CASA = 'dropper.casa';
 const CLAVE_APP = 'dropper.appCasa';
+const CLAVE_CONTACTO = 'dropper.contactoConfianza';
 const CERCA_A_PIE = 1500; // en línea recta; ~15 cuadras, unos 20 minutos caminando
 
 export const APPS = [
@@ -80,7 +82,7 @@ export function hablar(texto) {
 const cuadrasDe = (m) => Math.max(1, Math.round(m / 100));
 
 // Guía por voz mientras caminas a casa: indicaciones y ánimo según tu ritmo
-export function useVozACasa(destino, pos, alLlegar) {
+export function useVozACasa(destino, pos, alLlegar, alPreguntarApuro) {
   const ruta = useRef(null);
   const ultimoPaso = useRef('');
   const historial = useRef([]);
@@ -137,7 +139,8 @@ export function useVozACasa(destino, pos, alLlegar) {
     ultimoAnimo.current = ahora;
     if (velocidad < 15) {
       quieto.current += 1;
-      if (quieto.current >= 2) { hablar(`¿Todo bien? Te quedan ${cuadras} cuadras para llegar a casa.`); quieto.current = 0; }
+      // detenido ~3 minutos: pregunta si estás en apuros (en voz y en pantalla)
+      if (quieto.current >= 2) { hablar(`¿Todo bien? Si estás en apuros, toca la pantalla.`); quieto.current = 0; alPreguntarApuro && alPreguntarApuro(); }
       return;
     }
     quieto.current = 0;
@@ -275,5 +278,109 @@ export function AjustesCasa() {
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+// ---------- ¿Estás en apuros? ----------
+// Nada se sube a Dropper: la foto y la descripción salen directo de tu teléfono a tu contacto de confianza.
+export function HojaApuro({ visible, alCerrar, pos }) {
+  const { t } = useIdioma();
+  const [paso, setPaso] = useState('pregunta'); // pregunta | apuro
+  const [foto, setFoto] = useState(null);
+  const [desc, setDesc] = useState('');
+  const [contacto, setContacto] = useState('');
+  const [estado, setEstado] = useState('');
+  useEffect(() => {
+    if (!visible) return;
+    setPaso('pregunta'); setFoto(null); setDesc(''); setEstado('');
+    AsyncStorage.getItem(CLAVE_CONTACTO).then((c) => setContacto(c || '')).catch(() => {});
+  }, [visible]);
+
+  async function sacarFoto() {
+    try {
+      const permiso = await ImagePicker.requestCameraPermissionsAsync();
+      const r = permiso.granted
+        ? await ImagePicker.launchCameraAsync({ cameraType: ImagePicker.CameraType.front, quality: 0.6 })
+        : await ImagePicker.launchImageLibraryAsync({ quality: 0.6 });
+      if (!r.canceled && r.assets && r.assets[0]) setFoto(r.assets[0]);
+    } catch (e) { setEstado(t('No se pudo abrir la cámara. Describe cómo te ves.', 'Camera unavailable.')); }
+  }
+
+  const mensaje = () => {
+    const ubic = pos && !pos.aprox ? `https://maps.google.com/?q=${pos.lat.toFixed(6)},${pos.lng.toFixed(6)}` : t('(sin ubicación)', '(no location)');
+    return `🆘 Estoy en apuros. Iba caminando a mi casa.\nMi ubicación: ${ubic}${desc.trim() ? `\nCómo me veo: ${desc.trim()}` : ''}\n(Enviado desde Dropper)`;
+  };
+
+  async function enviar() {
+    const tel = contacto.replace(/[^0-9+]/g, '');
+    if (tel) AsyncStorage.setItem(CLAVE_CONTACTO, tel).catch(() => {});
+    const texto = mensaje();
+    // 1) Web con compartir archivos: va la foto + el texto (eliges WhatsApp y tu contacto)
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        let files;
+        if (foto) {
+          const blob = await (await fetch(foto.uri)).blob();
+          const f = new File([blob], 'como-me-veo.jpg', { type: blob.type || 'image/jpeg' });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) files = [f];
+        }
+        await navigator.share(files ? { text: texto, files } : { text: texto });
+        setEstado(t('Enviado. Si puedes, llama al 133.', 'Sent.'));
+        return;
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    // 2) WhatsApp directo a tu contacto (solo texto)
+    if (tel) {
+      await Linking.openURL(`https://wa.me/${tel.replace('+', '')}?text=${encodeURIComponent(texto)}`);
+      return;
+    }
+    // 3) Compartir del teléfono
+    try { await Share.share({ message: texto }); } catch (e) { setEstado(t('No se pudo compartir.', 'Could not share.')); }
+  }
+
+  const boton = (extra = {}) => ({ minHeight: 52, borderRadius: 16, borderWidth: 2, borderColor: C.negro, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: '#FFFFFF', ...extra });
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={alCerrar}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
+        <ScrollView style={{ maxHeight: '92%' }} contentContainerStyle={{ backgroundColor: paso === 'apuro' ? C.rojo : C.amarillo, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2, borderColor: C.negro, padding: 18, paddingBottom: 34, gap: 10 }} keyboardShouldPersistTaps="handled">
+          {paso === 'pregunta' ? (
+            <>
+              <Text style={{ fontFamily: F.negrita, fontSize: 26, letterSpacing: -0.6 }}>{t('¿Todo bien?', 'All good?')}</Text>
+              <Text style={{ fontFamily: F.media, fontSize: 15 }}>{t('Llevas un rato detenido camino a casa.', "You've stopped for a while.")}</Text>
+              <Pressable onPress={alCerrar} accessibilityRole="button" style={boton({ backgroundColor: C.negro })}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 17, color: '#FFFFFF', textAlign: 'center' }}>👍 {t('Todo bien', "I'm fine")}</Text>
+              </Pressable>
+              <Pressable onPress={() => setPaso('apuro')} accessibilityRole="button" style={boton({ backgroundColor: C.rojo })}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 17, color: '#FFFFFF', textAlign: 'center' }}>🆘 {t('Estoy en apuros', 'I need help')}</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={{ fontFamily: F.negrita, fontSize: 26, letterSpacing: -0.6, color: '#FFFFFF' }}>🆘 {t('Pide ayuda', 'Get help')}</Text>
+              <Pressable onPress={() => Linking.openURL('tel:133')} accessibilityRole="button" style={boton()}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 18, textAlign: 'center' }}>📞 {t('Llamar al 133 (Carabineros)', 'Call 133 (police)')}</Text>
+              </Pressable>
+              <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF', marginTop: 6 }}>{t('Avisa a alguien de confianza dónde estás y cómo te ves:', 'Tell someone you trust:')}</Text>
+              <Pressable onPress={sacarFoto} accessibilityRole="button" style={boton({ flexDirection: 'row', alignItems: 'center', gap: 10 })}>
+                {foto ? <Image source={{ uri: foto.uri }} style={{ width: 44, height: 44, borderRadius: 10 }} /> : null}
+                <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>📷 {foto ? t('Otra foto', 'Retake') : t('Sácate una foto', 'Take a selfie')}</Text>
+              </Pressable>
+              <TextInput value={desc} onChangeText={setDesc} multiline placeholder={t('O describe cómo te ves: ropa, pelo, mochila…', 'Or describe how you look')} placeholderTextColor="#8A8A8A"
+                style={[boton({ minHeight: 70, paddingVertical: 10 }), { fontFamily: F.media, fontSize: 15, textAlignVertical: 'top' }]} />
+              <TextInput value={contacto} onChangeText={setContacto} keyboardType="phone-pad" placeholder={t('WhatsApp de tu contacto: +569…', 'Contact WhatsApp: +569…')} placeholderTextColor="#8A8A8A"
+                style={[boton(), { fontFamily: F.media, fontSize: 15 }]} />
+              <Pressable onPress={enviar} accessibilityRole="button" style={boton({ backgroundColor: C.negro })}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 17, color: '#FFFFFF', textAlign: 'center' }}>{t('Enviar mi ubicación', 'Send my location')}{foto || desc.trim() ? t(' y cómo me veo', ' and how I look') : ''}</Text>
+              </Pressable>
+              <Text style={{ fontFamily: F.media, fontSize: 12, color: '#FFFFFF' }}>{t('No se guarda en Dropper: sale directo desde tu teléfono.', 'Nothing is stored by Dropper.')}</Text>
+              {estado ? <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{estado}</Text> : null}
+              <Pressable onPress={alCerrar} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', padding: 6 }}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF', textDecorationLine: 'underline' }}>{t('Cerrar', 'Close')}</Text>
+              </Pressable>
+            </>
+          )}
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
