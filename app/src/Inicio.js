@@ -44,12 +44,12 @@ export function cocinasDe(d) {
 }
 
 // Categorías de cada momento del día (para el filtro del Inicio)
-const CATS_MOMENTO = { desayuno: ['cafe', 'dulce', 'almacen'], almuerzo: ['comer', 'cafe', 'dulce'], once: ['cafe', 'dulce'], comida: ['comer', 'tomar', 'envivo', 'musica'] };
+const CATS_MOMENTO = { desayuno: ['cafe', 'dulce', 'almacen'], almuerzo: ['comer', 'cafe', 'dulce'], once: ['cafe', 'dulce'], comida: ['comer', 'envivo', 'musica'], tomar: ['tomar'] };
 const DE_COMIDA = ['comer', 'cafe', 'tomar', 'dulce', 'almacen'];
 // Horario de cada momento (en horas, 24 = medianoche). El fin de semana se estiran y se topan (brunch, almuerzo largo)
 const HORARIO_MOMENTO = {
-  semana: { desayuno: [6, 11], almuerzo: [11.5, 16], once: [16, 20], comida: [19, 27] },
-  finde: { desayuno: [8, 13], almuerzo: [12, 17.5], once: [16, 20.5], comida: [19, 27] },
+  semana: { desayuno: [6, 11], almuerzo: [11.5, 16], once: [16, 20], comida: [19, 27], tomar: [12, 28] },
+  finde: { desayuno: [8, 13], almuerzo: [12, 17.5], once: [16, 20.5], comida: [19, 27], tomar: [12, 28] },
 };
 function momentosActivos(fecha = new Date()) {
   let h = fecha.getHours() + fecha.getMinutes() / 60;
@@ -309,6 +309,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     almuerzo: { id: 'almuerzo', boton: t('Almuerzo', 'Lunch'), saludo: t('Hora de almorzar', 'Lunch time'), nombre: t('almuerzo', 'lunch'), ancla: ['comer'], despues: ['cafe', 'dulce'] },
     once: { id: 'once', boton: t('Once', 'Tea time'), saludo: t('Hora de once', 'Tea time'), nombre: t('once', 'tea time'), ancla: ['cafe', 'dulce'], despues: [] },
     comida: { id: 'comida', boton: t('Comida', 'Dinner'), saludo: t('Buenas noches', 'Good evening'), nombre: t('comida', 'dinner'), ancla: ['comer', 'tomar'], despues: ['tomar', 'envivo', 'musica'] },
+    tomar: { id: 'tomar', boton: t('Tomar', 'Drinks'), saludo: t('Hora de un trago', 'Drinks time'), nombre: t('trago', 'drinks'), ancla: ['tomar'], despues: ['envivo', 'musica'] },
   };
   const momentoAuto = hora >= 6 && hora < 11 ? 'desayuno' : hora >= 11 && hora < 16 ? 'almuerzo' : hora >= 16 && hora < 19 ? 'once' : 'comida';
   const momento = MOMENTOS[momentoId || momentoAuto];
