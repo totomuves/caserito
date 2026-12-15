@@ -408,12 +408,13 @@ export function PanelRuta({ destino, ruta, alCerrar, alExterno, yo = null }) {
 }
 
 // Indicaciones abajo (mapa grande): el paso que viene en grande, después el local, los minutos y cerrar
-export function BarraRuta({ destino, ruta, alCerrar, alExterno, yo = null }) {
+export const ALTO_BARRA = 128; // alto aprox. de la barra de indicaciones en el mapa chico
+export function BarraRuta({ destino, ruta, alCerrar, alExterno, yo = null, pie = 92, redondeo = 24, alAltura = null }) {
   const { t } = useIdioma();
   const { ahora, despues } = pasosQueVienen(ruta, yo);
   const tiempo = ruta ? `${ruta.minutos} min · ${ruta.metros < 1000 ? `${ruta.metros} m` : `${(ruta.metros / 1000).toFixed(1)} km`}` : t('Calculando la ruta…', 'Finding route…');
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1001, backgroundColor: C.negro, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 92, gap: 12 }}>
+    <View onLayout={alAltura ? (e) => alAltura(Math.round(e.nativeEvent.layout.height)) : undefined} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1001, backgroundColor: C.negro, borderTopLeftRadius: redondeo, borderTopRightRadius: redondeo, paddingHorizontal: 18, paddingTop: 10, paddingBottom: pie, gap: 12 }}>
       <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: '#444444', alignSelf: 'center' }} />
       {ahora ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

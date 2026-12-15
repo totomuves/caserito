@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 import { C, F, R, precio, ESTILO as SKIN } from './tema';
 import { brujulaGuardada, guardarBrujula } from './rumbo';
-import { useCoordenadas, useLocalesMapa, traerRuta, PanelRuta, ANCHO_PANEL, separarCoords } from './MapaComun';
+import { useCoordenadas, useLocalesMapa, traerRuta, BarraRuta, ALTO_BARRA, separarCoords } from './MapaComun';
 import { caminar } from './Drop';
 import { ArteLocal } from './arteLocal';
 import { LaminaPin, PosterPin } from './pinesNativo';
@@ -69,11 +69,13 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     const d = deltaDe(radio);
     mapa.current.animateToRegion({ latitude: centro.lat, longitude: centro.lng, latitudeDelta: d, longitudeDelta: d }, 700);
   }, [radio, !!destino]);
+  const [barra, setBarra] = useState(ALTO_BARRA);
   if (!centro) return null;
   const delta = deltaDe(radio);
+  const B = destino ? barra : 0;
   return (
-    <View onLayout={(e) => { setAncho(e.nativeEvent.layout.width); setAlto(e.nativeEvent.layout.height); }} style={{ marginHorizontal: 16, marginTop: 12, height: destino ? altoMapa + 30 : altoMapa, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: SKIN === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
-      <MapView ref={mapa} onRegionChangeComplete={setRegion} style={{ flex: 1 }} mapPadding={{ top: Math.round(alto * 0.5), right: 0, bottom: 0, left: destino ? Math.round(ancho * ANCHO_PANEL) : 0 }} scrollEnabled={false} zoomEnabled rotateEnabled={false} pitchEnabled={false}
+    <View onLayout={(e) => { setAncho(e.nativeEvent.layout.width); setAlto(e.nativeEvent.layout.height); }} style={{ marginHorizontal: 16, marginTop: 12, height: destino ? altoMapa + barra : altoMapa, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: SKIN === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
+      <MapView ref={mapa} onRegionChangeComplete={setRegion} style={{ flex: 1 }} mapPadding={{ top: Math.round((alto - B) * 0.5), right: 0, bottom: B, left: 0 }} scrollEnabled={!!destino} zoomEnabled rotateEnabled={false} pitchEnabled={false}
         showsUserLocation={!!yo} showsPointsOfInterest={false} toolbarEnabled={false} customMapStyle={SKIN === 'moderno' ? ESTILO_MODERNO : ESTILO_MAPA}
         initialRegion={{ latitude: centro.lat, longitude: centro.lng, latitudeDelta: delta, longitudeDelta: delta }}>
         {!destino ? <Circle center={{ latitude: centro.lat, longitude: centro.lng }} radius={radio} strokeColor="rgba(29,78,216,0.5)" strokeWidth={1.5} fillColor="rgba(29,78,216,0.05)" lineDashPattern={[6, 6]} /> : null}
@@ -105,13 +107,13 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
         <Text style={{ fontFamily: F.negrita, fontSize: 12 }}>{yo ? (yo.precision > 80 ? t(`Ubicación aproximada (±${yo.precision} m)`, `Approx. location (±${yo.precision} m)`) : t(`Tú · ${textoRadio}${yo.precision ? ` · ±${yo.precision} m` : ''}`, `You · ${textoRadio}`)) : visitando ? t(`Mirando ${visitando}`, `Viewing ${visitando}`) : t('Activa tu ubicación', 'Turn on location')}</Text>
       </View>}
       <Pressable onPress={() => { guardarBrujula(!brujula); setBrujula(!brujula); }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel={t('Brújula: girar el mapa con el teléfono', 'Compass')}
-        style={{ position: 'absolute', left: destino ? Math.round(ancho * ANCHO_PANEL) + 10 : 10, bottom: 10, height: 34, paddingHorizontal: 12, borderRadius: 16, backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 1, borderColor: C.borde, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        style={{ position: 'absolute', left: 10, bottom: B + 10, height: 34, paddingHorizontal: 12, borderRadius: 16, backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 1, borderColor: C.borde, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Text style={{ fontSize: 14 }}>🧭</Text>
         {destino ? null : <Text style={{ fontFamily: F.negrita, fontSize: 12 }}>{brujula ? t('Brújula activa', 'Compass on') : t('Brújula', 'Compass')}</Text>}
       </Pressable>
-      {destino ? <PanelRuta destino={destino} ruta={ruta} yo={centro} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} /> : null}
+      {destino ? <BarraRuta destino={destino} ruta={ruta} yo={centro} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} pie={14} redondeo={0} alAltura={(h) => h > 40 && Math.abs(h - barra) > 2 && setBarra(h)} /> : null}
       <Pressable onPress={alVerMapa} accessibilityRole="button" accessibilityLabel={t('Abrir mapa', 'Open map')}
-        style={{ position: 'absolute', right: 10, bottom: 10, backgroundColor: C.negro, borderRadius: 16, paddingHorizontal: 14, height: 34, justifyContent: 'center' }}>
+        style={{ position: 'absolute', right: 10, bottom: B + 10, backgroundColor: C.negro, borderRadius: 16, paddingHorizontal: 14, height: 34, justifyContent: 'center' }}>
         <Text style={{ fontFamily: F.negrita, fontSize: 12, color: '#FFFFFF' }}>{t('Ver mapa →', 'Map →')}</Text>
       </Pressable>
     </View>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, F, R, precio, ESTILO } from './tema';
-import { useCoordenadas, useLocalesMapa, useTiendasOsm, especialidad, traerRuta, PanelRuta, ANCHO_PANEL, separarPuntos } from './MapaComun';
+import { useCoordenadas, useLocalesMapa, useTiendasOsm, especialidad, traerRuta, BarraRuta, ALTO_BARRA, separarPuntos } from './MapaComun';
 import { caminar } from './Drop';
 import { arteHtml } from './arteLocal';
 import { brujulaGuardada, guardarBrujula } from './rumbo';
@@ -33,17 +33,16 @@ function estilos() {
   document.head.appendChild(st);
 }
 
-// Centra el mapa en ti. Sin ruta quedas a 3/4 hacia abajo (se ve más de lo que tienes adelante);
-// con ruta activa, te corre a la derecha (al centro de lo que no tapa el panel)
+// Centra el mapa en ti: quedas a 3/4 hacia abajo de lo que se ve (con ruta, de lo que no tapa la barra de abajo)
 const ABAJO = 0.25;
-function centrarEn(m, punto, zoom, conPanel, rumbo) {
+function centrarEn(m, punto, zoom, barra, rumbo, animar = false) {
   const z = zoom || m.getZoom() || 17;
   const tam = m.getSize(); // la caja del mapa mide 150% para poder girar
-  const dx = conPanel ? ((tam.x / 1.5) * ANCHO_PANEL) / 2 : 0;
-  const dy = (tam.y / 1.5) * ABAJO; // también con ruta: tú abajo, la ruta hacia adelante
+  const H = tam.y / 1.5;
+  const dy = (H - (barra || 0)) * (0.5 + ABAJO) - H / 2;
   const r = (rumbo * Math.PI) / 180;
-  const p = m.project(punto, z).subtract([dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)]);
-  m.setView(m.unproject(p, z), z, { animate: false });
+  const p = m.project(punto, z).subtract([-dy * Math.sin(r), dy * Math.cos(r)]);
+  m.setView(m.unproject(p, z), z, { animate: animar });
 }
 
 export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVerMapa = () => {}, t = (a) => a, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, radio = 200, textoRadio = '2 cuadras', visitando = null, alto = 300 }) {
@@ -62,6 +61,15 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   const locales = useLocalesMapa();
   const tiendas = useTiendasOsm();
   const centro = yo || pos;
+  const [barra, setBarra] = useState(ALTO_BARRA);
+  const barraRef = useRef(ALTO_BARRA);
+  barraRef.current = destino ? barra : 0;
+  // Con ruta el plano se mueve libre con el dedo (como Maps); "Volver a mí" lo recentra
+  const [libre, setLibre] = useState(false);
+  const libreRef = useRef(false);
+  libreRef.current = libre;
+  const marcaYo = useRef(null);
+  useEffect(() => { setLibre(false); }, [destino && destino.lat, destino && destino.lng]);
 
   // Brújula: el mapa gira según hacia dónde apunta el teléfono (lo de adelante queda arriba)
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
@@ -117,9 +125,41 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     capaRadio.current = L.layerGroup().addTo(m);
     const soltarCalles = ESTILO === 'moderno' ? conectarCalles(L, m) : null;
     mapa.current = m;
+    // arrastre real (> 30 px) = plano libre: deja de seguirte y se apaga la brújula
+    let inicio = null;
+    m.on('dragstart', () => { inicio = m.latLngToContainerPoint(m.getCenter()); });
+    m.on('drag', () => {
+      if (!inicio) return;
+      const q = m.latLngToContainerPoint(m.getCenter());
+      if (Math.hypot(q.x - inicio.x, q.y - inicio.y) < 30) return;
+      inicio = null;
+      if (!libreRef.current) { setLibre(true); setBrujula(false); }
+    });
+    m.on('dragend', () => { inicio = null; });
     setTimeout(() => m.invalidateSize(), 50);
-    return () => { if (soltarCalles) soltarCalles(); m.remove(); mapa.current = null; capa.current = null; };
+    return () => { if (soltarCalles) soltarCalles(); m.remove(); mapa.current = null; capa.current = null; marcaYo.current = null; };
   }, [!!centro]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m) return;
+    if (destino) { m.dragging.enable(); m.touchZoom.disable(); m.touchZoom.enable(); } else m.dragging.disable();
+  }, [!!destino, !!mapa.current]);
+
+  // Tu punto azul es parte del mapa: si mueves el plano, se queda donde estás de verdad
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m) return;
+    if (!yo) { if (marcaYo.current) { marcaYo.current.remove(); marcaYo.current = null; } return; }
+    if (!marcaYo.current) marcaYo.current = L.marker([yo.lat, yo.lng], { icon: L.divIcon({ className: '', html: '<div class="mini-yo"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, keyboard: false, zIndexOffset: 3000 }).addTo(m);
+    else marcaYo.current.setLatLng([yo.lat, yo.lng]);
+  }, [!!mapa.current, yo && yo.lat, yo && yo.lng]);
+
+  function volverAMi() {
+    setLibre(false);
+    const m = mapa.current;
+    if (m && centro) { ultimoCentro.current = [centro.lat, centro.lng]; centrarEn(m, [centro.lat, centro.lng], null, barraRef.current, rumboRef.current, true); }
+  }
 
   // La distancia elegida manda: 2 cuadras muestra 2 cuadras a la redonda, 1 km muestra 1 km, etc.
   useEffect(() => {
@@ -141,14 +181,14 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     ultimoCentro.current = [centro.lat, centro.lng];
     // zoom in / zoom out suave hasta que se vea justo la distancia elegida
     const desde = m.getZoom() || 17;
-    if (Math.abs(desde - zoom) < 0.05) { centrarEn(m, [centro.lat, centro.lng], zoom, false, rumboRef.current); return; }
+    if (Math.abs(desde - zoom) < 0.05) { centrarEn(m, [centro.lat, centro.lng], zoom, 0, rumboRef.current); return; }
     const inicio = Date.now();
     const dura = Math.min(900, 250 + Math.abs(desde - zoom) * 120);
     let cuadro = 0;
     const paso = () => {
       const k = Math.min(1, (Date.now() - inicio) / dura);
       const suave = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      try { centrarEn(m, [centro.lat, centro.lng], desde + (zoom - desde) * suave, false, rumboRef.current); } catch (e) { return; }
+      try { centrarEn(m, [centro.lat, centro.lng], desde + (zoom - desde) * suave, 0, rumboRef.current); } catch (e) { return; }
       if (k < 1) cuadro = requestAnimationFrame(paso);
     };
     cuadro = requestAnimationFrame(paso);
@@ -156,7 +196,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   }, [radio, !!mapa.current, !!destino, !!centro]);
 
   // Con ruta el mapa crece un poco: Leaflet tiene que volver a medir
-  useEffect(() => { const id = setTimeout(() => { try { mapa.current && mapa.current.invalidateSize(); } catch (e) { /* nada */ } }, 30); return () => clearTimeout(id); }, [!!destino, alto]);
+  useEffect(() => { const id = setTimeout(() => { try { mapa.current && mapa.current.invalidateSize(); } catch (e) { /* nada */ } }, 30); return () => clearTimeout(id); }, [!!destino, alto, barra]);
 
   // Tú siempre al centro: el mapa se mueve contigo (2 cuadras a cada lado)
   // Ruta de "Cómo llegar" también en el mapa del inicio
@@ -179,13 +219,13 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
         try {
           const m = mapa.current;
           const tam = m.getSize();
-          const radio = Math.min((tam.x / 1.5) * (1 - ANCHO_PANEL) / 2, tam.y / 1.5 / 2) - 18;
+          const radio = Math.min(tam.x / 1.5 / 2, (tam.y / 1.5 - barraRef.current) / 2) - 18;
           let zoom = 13;
           for (let z = 18; z >= 13; z--) {
             const yoPx = m.project([centro.lat, centro.lng], z);
             if (puntos.every((pt) => m.project(pt, z).distanceTo(yoPx) <= radio)) { zoom = z; break; }
           }
-          centrarEn(m, [centro.lat, centro.lng], zoom, true, rumboRef.current);
+          if (!libreRef.current) centrarEn(m, [centro.lat, centro.lng], zoom, barraRef.current, rumboRef.current);
           ultimoCentro.current = [centro.lat, centro.lng];
         } catch (e) { /* nada */ }
       }
@@ -194,15 +234,15 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   }, [destino && destino.lat, destino && destino.lng, centro && Math.round(centro.lat * 3700), centro && Math.round(centro.lng * 3100), !!mapa.current]);
   useEffect(() => {
     const m = mapa.current;
-    if (!m || !centro) return;
+    if (!m || !centro || libre) return; // plano libre: no te persigue hasta que toques "Volver a mí"
     // El GPS tiembla unos metros aunque estés quieto: solo recentramos si te moviste de verdad (> 6 m)
     const vista = `${destino ? 'ruta' : 'libre'}:${Math.round(rumbo / 5)}`;
     const u = ultimoCentro.current;
     if (u && vista === ultimaVista.current && L.latLng(u).distanceTo([centro.lat, centro.lng]) < 6) return;
     ultimoCentro.current = [centro.lat, centro.lng];
     ultimaVista.current = vista;
-    centrarEn(m, [centro.lat, centro.lng], null, !!destino, rumbo); // mantiene el zoom que elegiste con los dedos
-  }, [centro && centro.lat, centro && centro.lng, !!mapa.current, !!destino, Math.round(rumbo / 5)]);
+    centrarEn(m, [centro.lat, centro.lng], null, barraRef.current, rumbo); // mantiene el zoom que elegiste con los dedos
+  }, [centro && centro.lat, centro && centro.lng, !!mapa.current, !!destino, Math.round(rumbo / 5), libre, barra]);
 
   useEffect(() => {
     const m = mapa.current;
@@ -227,20 +267,27 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   }, [drops, coords, locales, tiendas, lugares, !!mapa.current, yo && Math.round(yo.lat * 11132), yo && Math.round(yo.lng * 9300)]);
 
   return (
-    <View style={{ marginHorizontal: 16, marginTop: 12, height: destino ? alto + 30 : alto, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: ESTILO === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
+    <View style={{ marginHorizontal: 16, marginTop: 12, height: destino ? alto + barra : alto, borderRadius: R(20), overflow: 'hidden', borderWidth: 1, borderColor: C.borde, backgroundColor: ESTILO === 'moderno' ? '#FFFFFF' : '#FFF3B0' }}>
       <div ref={caja} style={{ position: 'absolute', left: '-25%', top: '-25%', width: '150%', height: '150%', transform: `rotate(${-rumbo}deg)`, transition: 'transform .3s ease-out', '--contra': `${rumbo}deg` }} />
       <Pressable onPress={alternarBrujula} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel={t('Brújula: girar el mapa con el teléfono', 'Compass: rotate the map')}
-        style={{ position: 'absolute', left: destino ? `${ANCHO_PANEL * 100 + 3}%` : 10, bottom: 10, height: 34, paddingHorizontal: 12, borderRadius: 16, backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 1, borderColor: C.borde, flexDirection: 'row', alignItems: 'center', gap: 6, zIndex: 500 }}>
+        style={{ position: 'absolute', left: 10, bottom: destino ? barra + 10 : 10, height: 34, paddingHorizontal: 12, borderRadius: 16, backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 1, borderColor: C.borde, flexDirection: 'row', alignItems: 'center', gap: 6, zIndex: 500 }}>
         <Text style={{ fontSize: 14, transform: [{ rotate: `${-rumbo}deg` }] }}>🧭</Text>
         {destino && !avisoBrujula ? null : <Text style={{ fontFamily: F.negrita, fontSize: 12 }}>{avisoBrujula || (brujula ? t('Brújula activa', 'Compass on') : t('Brújula', 'Compass'))}</Text>}
       </Pressable>
-      {yo ? <div className="mini-yo" style={{ position: 'absolute', left: destino ? `${50 + ANCHO_PANEL * 50}%` : '50%', top: `${50 + ABAJO * 100}%`, marginLeft: -9, marginTop: -9, zIndex: 450, pointerEvents: 'none' }} /> : null}
+      {destino && libre ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 10, alignItems: 'center', zIndex: 600 }}>
+          <Pressable onPress={volverAMi} accessibilityRole="button" accessibilityLabel={t('Volver a mi ubicación', 'Back to me')}
+            style={{ height: 36, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.negro, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF' }}>📍 {t('Volver a mí', 'Back to me')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {destino ? null : <View style={{ position: 'absolute', left: 10, top: 10, backgroundColor: C.papel, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: C.borde, zIndex: 500 }}>
         <Text style={{ fontFamily: F.negrita, fontSize: 12 }}>{yo ? (yo.precision > 80 ? t(`Ubicación aproximada (±${yo.precision} m)`, `Approx. location (±${yo.precision} m)`) : t(`Tú · ${textoRadio}${yo.precision ? ` · ±${yo.precision} m` : ''}`, `You · ${textoRadio}`)) : visitando ? t(`Mirando ${visitando}`, `Viewing ${visitando}`) : t('Activa tu ubicación', 'Turn on location')}</Text>
       </View>}
-      {destino ? <PanelRuta destino={destino} ruta={ruta} yo={centro} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} /> : null}
+      {destino ? <BarraRuta destino={destino} ruta={ruta} yo={centro} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} pie={14} redondeo={0} alAltura={(h) => h > 40 && Math.abs(h - barra) > 2 && setBarra(h)} /> : null}
       <Pressable onPress={alVerMapa} accessibilityRole="button" accessibilityLabel={t('Abrir mapa', 'Open map')}
-        style={{ position: 'absolute', right: 10, bottom: 10, backgroundColor: C.negro, borderRadius: 16, paddingHorizontal: 14, height: 34, justifyContent: 'center', zIndex: 500 }}>
+        style={{ position: 'absolute', right: 10, bottom: destino ? barra + 10 : 10, backgroundColor: C.negro, borderRadius: 16, paddingHorizontal: 14, height: 34, justifyContent: 'center', zIndex: 500 }}>
         <Text style={{ fontFamily: F.negrita, fontSize: 12, color: '#FFFFFF' }}>{t('Ver mapa →', 'Map →')}</Text>
       </Pressable>
     </View>
