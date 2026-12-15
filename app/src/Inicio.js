@@ -16,6 +16,7 @@ import { marcarVisitado } from './Poster';
 import { ArteLocal } from './arteLocal';
 import { caminar } from './Drop';
 import { registrar } from './seguir';
+import { HojaACasa } from './ACasa';
 import { FranjaLanzamiento } from './Lanzamiento';
 import Svg, { Path } from 'react-native-svg';
 
@@ -194,6 +195,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const abrir = (d) => { aprender(d, 1); alAbrir(d); };
   // Patios y malls: solo los que tienen algún drop ahora
   const [pisosConDrop, setPisosConDrop] = useState({});
+  const [verCasa, setVerCasa] = useState(false);
   const idsLocalesDrops = [...new Set(drops.map((d) => d.local_id))].sort().join(',');
   useEffect(() => {
     if (!idsLocalesDrops) { setPisosConDrop({}); return; }
@@ -511,12 +513,19 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         {`${momento.saludo}${apodo ? `, ${apodo}` : ''}.`}{'\n'}
         {pos && pos.aprox ? t('Activa tu ubicación para ver lo que tienes cerca.', 'Turn on location to see what’s near.') : lejos ? t(barrioLejos ? `Nada a ${textoRadio}: mira lo de ${barrioLejos}.` : `Nada a ${textoRadio}: mira lo más cercano.`, `Nothing within ${textoRadio}: mira lo más cercano.`) : drops.length ? t(`${drops.length} ${drops.length === 1 ? 'drop' : 'drops'} a menos de ${textoRadio}.`, `${drops.length} drops within ${textoRadio}.`) : t('Hoy el barrio está tranquilo.', 'El barrio está tranqui today.')}
       </Text>
-      <Pressable onPress={() => setVerBarrios(!verBarrios)} accessibilityRole="button" accessibilityState={{ expanded: verBarrios }} accessibilityLabel={t('Elegir barrio', 'Pick an area')}
-        style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 34, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.negro }}>
-          📍 {visita ? t(`Viendo ${visita.nombre}`, `Viewing ${visita.nombre}`) : lugar}  {verBarrios ? '▲' : '▼'}
-        </Text>
-      </Pressable>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
+        <Pressable onPress={() => setVerBarrios(!verBarrios)} accessibilityRole="button" accessibilityState={{ expanded: verBarrios }} accessibilityLabel={t('Elegir barrio', 'Pick an area')}
+          style={{ flexShrink: 1, minHeight: 34, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.negro }} numberOfLines={1}>
+            📍 {visita ? t(`Viendo ${visita.nombre}`, `Viewing ${visita.nombre}`) : lugar}  {verBarrios ? '▲' : '▼'}
+          </Text>
+        </Pressable>
+        <Pressable onPress={() => setVerCasa(true)} accessibilityRole="button" accessibilityLabel={t('Llévame a casa', 'Take me home')}
+          style={{ minHeight: 34, paddingHorizontal: 12, borderRadius: 14, backgroundColor: C.negro, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF' }}>🏠 {t('A casa', 'Home')}</Text>
+        </Pressable>
+      </View>
+      <HojaACasa visible={verCasa} alCerrar={() => setVerCasa(false)} pos={pos} alAPie={(d) => alComoLlegar && alComoLlegar(d)} />
       {verBarrios ? (
         <View style={{ marginHorizontal: -18 }}>
           <SelectorBarrios barrios={barrios} vista={visita} alElegir={(x) => { alVisitar(x); setVerBarrios(false); }} flotante={false} />
