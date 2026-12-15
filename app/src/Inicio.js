@@ -17,6 +17,7 @@ import { ArteLocal } from './arteLocal';
 import { caminar } from './Drop';
 import { registrar } from './seguir';
 import { HojaACasa } from './ACasa';
+import Pie from './Pie';
 import { FranjaLanzamiento } from './Lanzamiento';
 import Svg, { Path } from 'react-native-svg';
 
@@ -1134,6 +1135,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
           )}
         </View>
       </View>
+      <Pie style={{ marginBottom: 20 }} />
     </ScrollView>
     {moderno && !destino && paseo && comoLlegar ? (
       <Pressable onPress={() => { registrar(null, 'paseo'); comoLlegar({ ...paseo[paseo.length - 1], nombre: t(`Paseo de ${momento.nombre}: ${paseo.length} drops`, `${momento.nombre} walk: ${paseo.length} drops`), paradas: paseo }); }}

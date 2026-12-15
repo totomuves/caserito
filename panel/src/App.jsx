@@ -226,6 +226,7 @@ function Marco({ local, rol, children, alAyuda }) {
       </header>
       <div className="toldo" />
       {children}
+      <PiePanel />
     </div>
   );
 }
@@ -266,5 +267,26 @@ function NuevaClave({ alTerminar }) {
         <button className="boton grande" disabled={enviando}>Guardar y entrar</button>
       </form>
     </Marco>
+  );
+}
+
+// Pie del panel: los mismos links legales y de contacto de dropper.site (amarillo, todo en negro)
+function PiePanel() {
+  const g = (titulo, links) => (
+    <div style={{ minWidth: 150, flex: 1, display: 'grid', gap: 8, alignContent: 'start' }}>
+      <b style={{ fontSize: 11, letterSpacing: 1.6, opacity: 0.6 }}>{titulo}</b>
+      {links.map(([href, texto]) => <a key={href} href={href} target="_blank" rel="noreferrer" style={{ color: 'var(--negro)', fontWeight: 800, textDecoration: 'none', fontSize: 14 }}>{texto}</a>)}
+    </div>
+  );
+  return (
+    <footer style={{ margin: '28px 16px 90px', background: 'var(--amarillo)', border: '2px solid var(--negro)', borderRadius: 24, padding: 20, display: 'grid', gap: 16, position: 'relative', overflow: 'hidden', color: 'var(--negro)' }}>
+      <div aria-hidden="true" style={{ position: 'absolute', right: -46, top: -46, width: 110, height: 110, borderRadius: '50%', background: 'var(--rojo)' }} />
+      <img src="/dropper-logo.svg?v=3" alt="Dropper" style={{ height: 30, justifySelf: 'start' }} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 18px' }}>
+        {g('PARA TU LOCAL', [['https://dropper.site/locales/terminos/', 'Términos para locales'], ['https://dropper.site/bases/', 'Bases de los drops'], ['https://dropper.site/locales/', 'Dossier para locales']])}
+        {g('AYUDA Y LEGAL', [['https://dropper.site/contacto/', 'Contacto'], ['https://dropper.site/terminos/', 'Términos y condiciones'], ['https://dropper.site/privacidad/', 'Privacidad']])}
+      </div>
+      <small style={{ borderTop: '2px solid var(--negro)', paddingTop: 10 }}>© {new Date().getFullYear()} Dropper · Santiago de Chile</small>
+    </footer>
   );
 }

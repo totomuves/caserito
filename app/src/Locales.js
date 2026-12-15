@@ -6,6 +6,7 @@ import { useIdioma } from './idioma';
 import { ArteLocal } from './arteLocal';
 import Svg, { Path } from 'react-native-svg';
 import { estadoHorario, semana } from './horario';
+import Pie from './Pie';
 import { barrioDe, metros } from './barrios';
 
 // Pestaña "Locales": los locales del barrio con sus reseñas verificadas (solo opina quien canjeó).
@@ -155,6 +156,7 @@ export default function Locales({ usuario, pos, drops = [], barrios = [], lugare
           );
         })}
       </View>
+      <Pie />
     </ScrollView>
   );
 }
