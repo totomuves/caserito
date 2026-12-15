@@ -115,6 +115,8 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
   const altoHoja = hojaAbierta ? ALTO_HOJA.abierta : ALTO_HOJA.bajada;
   const rumbo = useRumbo(brujula);
   const rumboRef = useRef(0);
+  const yoRef = useRef(null); yoRef.current = yo;
+  const posRef = useRef(null); posRef.current = pos;
   const brujulaRef = useRef(brujula);
   brujulaRef.current = brujula;
   rumboRef.current = brujula ? rumbo : 0;
@@ -181,7 +183,22 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
     capaRuta.current = L.layerGroup().addTo(m);
     const soltarCalles = ESTILO === 'moderno' ? conectarCalles(L, m) : null;
     // Como Maps: el mapa siempre se puede mover con el dedo. Al moverlo deja de seguirte, y si estaba girando con la brújula, vuelve al norte
-    m.on('dragstart', () => { seguir.current = false; setSiguiendo(false); if (brujulaRef.current) setBrujula(false); });
+    // Un toque o un roce no cuenta: solo si de verdad arrastras el mapa (más de 30 px) deja de seguirte y se apaga la brújula
+    let inicio = null;
+    m.on('dragstart', () => { inicio = m.latLngToContainerPoint(m.getCenter()); });
+    m.on('drag', () => {
+      if (!inicio) return;
+      const p = m.latLngToContainerPoint(m.getCenter());
+      if (Math.hypot(p.x - inicio.x, p.y - inicio.y) < 30) return;
+      inicio = null;
+      seguir.current = false; setSiguiendo(false);
+      if (brujulaRef.current) setBrujula(false);
+    });
+    m.on('dragend', () => {
+      // Si fue solo un roce, vuelve a dejarte en tu lugar
+      if (inicio && seguir.current) { const a = yoRef.current || posRef.current; if (a) m.setView(aMi(m, [a.lat, a.lng], m.getZoom()), m.getZoom(), { animate: true }); }
+      inicio = null;
+    });
     mapa.current = m;
     { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], 16), 16, { animate: false }); }
     if (brujula && yo) m.setView(aMi(m, [yo.lat, yo.lng], 17), 17, { animate: false }); // brújula encendida desde el inicio: modo caminar
