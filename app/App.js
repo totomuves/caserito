@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, Vibration, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, Vibration, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
@@ -20,6 +20,7 @@ import { IdiomaProvider, useIdioma } from './src/idioma';
 import Inicio from './src/Inicio';
 import Locales, { FichaLocal } from './src/Locales';
 import { useVozACasa, HojaApuro } from './src/ACasa';
+import Logo from './src/Logo';
 import Mapa from './src/Mapa';
 import Album from './src/Album';
 import Drop from './src/Drop';
@@ -218,6 +219,9 @@ function Caserito() {
   }, [usuario, posBusqueda && Math.round(posBusqueda.lat * 100), posBusqueda && Math.round(posBusqueda.lng * 100)]);
   // Camino a casa a pie: voz con indicaciones y ánimo según el ritmo
   const [apuro, setApuro] = useState(false);
+  // Escritorio (web ancho): dos columnas, drops a la izquierda y mapa fijo a la derecha; pestañas arriba
+  const { width: anchoVentana } = useWindowDimensions();
+  const escritorio = Platform.OS === 'web' && anchoVentana >= 1000;
   useVozACasa(destino, pos, () => setDestino(null), () => setApuro(true));
 
   // Grupales por ronda: mientras estás en una ronda abierta, la app avisa cada 30 s si sigues en el local
@@ -413,13 +417,8 @@ function Caserito() {
   const abrir = (d) => setAbierto(d.drop_id);
   const dropAbierto = drops.find((d) => d.drop_id === abierto) || dropsDelMapa.find((d) => d.drop_id === abierto);
 
-  return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" backgroundColor={C.amarillo} />
-      <HojaApuro visible={apuro} alCerrar={() => setApuro(false)} pos={pos} />
-      <SafeAreaView key={estilo} style={{ flex: 1, backgroundColor: C.amarillo }} edges={['top']}>
-        <View style={{ flex: 1, backgroundColor: C.crema }}>
-          {error ? (
+  const pantalla = (
+    error ? (
             <View style={{ padding: 20, gap: 12 }}>
               <Text style={{ fontFamily: F.negrita, fontSize: 16 }}>{t('Algo falló', 'Oops, algo falló')}</Text>
               <Text style={{ fontFamily: F.normal, fontSize: 15 }}>{error}</Text>
@@ -437,7 +436,7 @@ function Caserito() {
           ) : pestana === 'ayuda' ? (
             <Ayuda alCerrar={() => setPestana('inicio')} />
           ) : pestana === 'inicio' ? (
-            <Inicio drops={drops} preguntaMayor={hayDeAlcohol} alResponderMayor={setMayor} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); }} radio={radio} alCambiarRadio={setRadio} dropsMapa={dropsDelMapa} diag={diag} alRecargar={() => cargarRef2.current && cargarRef2.current()} usuario={usuario} pos={pos} alVerMapa={() => setPestana('mapa')} lejos={lejos} alAbrir={abrir} alRefrescar={cargar} alAyuda={() => setPestana('ayuda')} alVerAlbum={() => setPestana('album')} seguidos={seguidos}
+            <Inicio escritorio={escritorio} drops={drops} preguntaMayor={hayDeAlcohol} alResponderMayor={setMayor} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); }} radio={radio} alCambiarRadio={setRadio} dropsMapa={dropsDelMapa} diag={diag} alRecargar={() => cargarRef2.current && cargarRef2.current()} usuario={usuario} pos={pos} alVerMapa={() => setPestana('mapa')} lejos={lejos} alAbrir={abrir} alRefrescar={cargar} alAyuda={() => setPestana('ayuda')} alVerAlbum={() => setPestana('album')} seguidos={seguidos}
               avisoQr={avisoQr} alCerrarAvisoQr={() => setAvisoQr('')} barrioActual={barrioDe(pos, barrios)} barrioLejos={centroLejos && centroLejos.nombre}
               barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto}
               avisos={avisos} avisoMotivo={avisoMotivo} alPrenderAvisos={prenderAvisos} alCerrarAvisos={cerrarAvisos} />
@@ -446,15 +445,49 @@ function Caserito() {
               alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); setPestana('inicio'); }} />
           ) : pestana === 'tu' ? (
             <Cuenta key={usuario.id} usuario={usuario} alAyuda={() => setPestana('ayuda')} radio={radio} alCambiarRadio={setRadio} />
-          ) : pestana === 'mapa' ? (
-            <Mapa drops={dropsDelMapa} pos={visita ? { lat: visita.lat, lng: visita.lng } : lejos ? (centroLejos || { ...BARRIO_ITALIA }) : pos} yo={pos && !pos.aprox ? pos : null} alAbrir={abrir} barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegarMapa={setDestino} alAbrirLocal={setFichaLocal} />
+          ) : pestana === 'mapa' ? (escritorio ? null : (
+            <Mapa escritorio={escritorio} drops={dropsDelMapa} pos={visita ? { lat: visita.lat, lng: visita.lng } : lejos ? (centroLejos || { ...BARRIO_ITALIA }) : pos} yo={pos && !pos.aprox ? pos : null} alAbrir={abrir} barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegarMapa={setDestino} alAbrirLocal={setFichaLocal} />)
           ) : (
             <Album usuario={usuario} alIrAlMapa={() => setPestana('mapa')} barrios={barrios} barrioInicial={(visita || barrioDe(pos, barrios).barrio || {}).id} />
-          )}
+          )
+  );
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" backgroundColor={C.amarillo} />
+      <HojaApuro visible={apuro} alCerrar={() => setApuro(false)} pos={pos} />
+      <SafeAreaView key={estilo} style={{ flex: 1, backgroundColor: C.amarillo }} edges={['top']}>
+        <View style={{ flex: 1, backgroundColor: C.crema }}>
+          {escritorio ? (
+            // Escritorio: barra de arriba con pestañas · columna izquierda (contenido) · mapa fijo a la derecha
+            <View style={{ flex: 1 }}>
+              <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, backgroundColor: C.amarillo, borderBottomWidth: 2, borderBottomColor: C.negro, zIndex: 6000 }}>
+                <Pressable onPress={() => { setLugarAbierto(null); setFichaLocal(null); setAbierto(null); setPestana('inicio'); }} accessibilityRole="link" accessibilityLabel="Dropper, inicio" style={{ marginRight: 18 }}>
+                  <Logo ancho={120} />
+                </Pressable>
+                {[['inicio', t('Inicio', 'Home')], ['mapa', t('Mapa', 'Map')], ['locales', t('Locales', 'Places')], ['album', t('Álbum', 'Album')], ['tu', t('Tú', 'You')]].map(([id, texto]) => {
+                  const activa = pestana === id && !dropAbierto;
+                  return (
+                    <Pressable key={id} onPress={() => { setLugarAbierto(null); setFichaLocal(null); setAbierto(null); setPestana(id); }} accessibilityRole="tab" accessibilityState={{ selected: activa }}
+                      style={{ height: 38, paddingHorizontal: 16, borderRadius: 14, backgroundColor: activa ? C.negro : 'transparent', justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: F.negrita, fontSize: 14, color: activa ? '#FFFFFF' : C.negro }}>{texto}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={{ flex: 1, flexDirection: 'row' }}>
+                <View style={{ flex: pestana === 'mapa' && !dropAbierto && !fichaLocal && !lugarAbierto ? 0 : 1.1, maxWidth: pestana === 'mapa' && !dropAbierto && !fichaLocal && !lugarAbierto ? 0 : 760, overflow: 'hidden', borderRightWidth: 2, borderRightColor: C.negro, backgroundColor: C.crema }}>
+                  {pantalla}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Mapa escritorio drops={dropsDelMapa} pos={visita ? { lat: visita.lat, lng: visita.lng } : lejos ? (centroLejos || { ...BARRIO_ITALIA }) : pos} yo={pos && !pos.aprox ? pos : null} alAbrir={abrir} barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegarMapa={setDestino} alAbrirLocal={setFichaLocal} />
+                </View>
+              </View>
+            </View>
+          ) : pantalla}
 
           {verLanzamiento && permiso && permiso !== 'pedir' && !dropAbierto ? <AvisoLanzamiento t={t} alCerrar={cerrarLanzamiento} /> : null}
           {entrega && !dropAbierto ? <Entrega drop={entrega} t={t} alAbrir={() => { setAbierto(entrega.drop_id); setEntrega(null); }} alCerrar={() => setEntrega(null)} /> : null}
-          {!dropAbierto && (
+          {!dropAbierto && !escritorio && (
             <View style={{ position: 'absolute', left: 12, right: 12, bottom: 14, height: 64, backgroundColor: C.papel, borderWidth: estilo === 'moderno' ? 1 : 3, borderColor: C.borde, borderRadius: R(22), overflow: 'hidden', flexDirection: 'row', zIndex: 5000, elevation: 20, shadowColor: C.sombra, shadowOffset: estilo === 'moderno' ? { width: 0, height: 6 } : { width: 5, height: 5 }, shadowOpacity: 1, shadowRadius: estilo === 'moderno' ? 14 : 0 }}>
               <Tab id="inicio" texto={t("Inicio", "Inicio")} actual={pestana} setear={(p) => { setLugarAbierto(null); setFichaLocal(null); setPestana(p); }} figura="cuadrado" fondo={C.amarillo} />
               <Tab id="mapa" texto={t("Mapa", "Map")} actual={pestana} setear={(p) => { setLugarAbierto(null); setFichaLocal(null); setPestana(p); }} figura="circulo" fondo={C.rojo} />

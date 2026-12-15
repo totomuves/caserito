@@ -106,13 +106,13 @@ function conYoAbajo(m, ll, z, rumbo, tapado) {
   return m.unproject(p, z);
 }
 
-export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null }) {
+export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null, escritorio = false }) {
   const capaRuta = useRef(null);
   const seguir = useRef(true);
   // Brújula: el mapa gira con el teléfono (modo caminar: te sigue y no se arrastra)
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
   const [hojaAbierta, setHojaAbierta] = useState(true);
-  const altoHoja = hojaAbierta ? ALTO_HOJA.abierta : ALTO_HOJA.bajada;
+  const altoHoja = escritorio ? 0 : hojaAbierta ? ALTO_HOJA.abierta : ALTO_HOJA.bajada; // en escritorio los drops van en la columna izquierda
   const rumbo = useRumbo(brujula);
   const rumboRef = useRef(0);
   const yoRef = useRef(null); yoRef.current = yo;
@@ -203,7 +203,13 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
     { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], 16), 16, { animate: false }); }
     if (brujula && yo) m.setView(aMi(m, [yo.lat, yo.lng], 17), 17, { animate: false }); // brújula encendida desde el inicio: modo caminar
     setTimeout(() => { m.invalidateSize(); if (seguir.current) { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], m.getZoom()), m.getZoom(), { animate: false }); } }, 60);
-    return () => { if (soltarCalles) soltarCalles(); m.remove(); mapa.current = null; marcaYo.current = null; };
+    // si cambia el tamaño (escritorio: la columna izquierda se abre o se cierra), Leaflet vuelve a medir
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined' && caja.current) {
+      ro = new ResizeObserver(() => { try { m.invalidateSize(); } catch (e) { /* nada */ } });
+      ro.observe(caja.current);
+    }
+    return () => { if (ro) ro.disconnect(); if (soltarCalles) soltarCalles(); m.remove(); mapa.current = null; marcaYo.current = null; };
   }, []);
 
   // Tu ubicación real (punto azul): se mueve contigo. Si no diste permiso, no se dibuja.
@@ -357,8 +363,8 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
         </Pressable>
       ) : null}
       <FiltrosMapa drops={drops} locales={locales} pos={pos} filtro={filtro} alElegir={(f) => { setFiltro(f); setSel(null); }} arriba={barrios.length > 1 ? 58 : 10} />
-      {destino ? <BarraRuta destino={destino} ruta={ruta} yo={yo || pos} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} /> : null}
-      {destino ? null : <HojaMapa drops={visibles} pos={pos} sel={sel} alAbrir={alAbrir} coords={coords} alComoLlegar={alComoLlegarMapa} abierta={hojaAbierta} alAlternar={setHojaAbierta} />}
+      {destino ? <BarraRuta destino={destino} ruta={ruta} yo={yo || pos} alCerrar={alCerrarRuta} alExterno={() => caminar(destino)} pie={escritorio ? 16 : 92} redondeo={escritorio ? 0 : 24} /> : null}
+      {destino || escritorio ? null : <HojaMapa drops={visibles} pos={pos} sel={sel} alAbrir={alAbrir} coords={coords} alComoLlegar={alComoLlegarMapa} abierta={hojaAbierta} alAlternar={setHojaAbierta} />}
     </View>
   );
 }

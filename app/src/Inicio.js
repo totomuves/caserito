@@ -134,7 +134,7 @@ function Destacado({ lista, render }) {
   );
 }
 
-export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, alAyuda, avisos, avisoMotivo, alPrenderAvisos, alCerrarAvisos, avisoQr, alCerrarAvisoQr, barrioActual, barrioLejos, barrios = [], visita = null, alVisitar = () => {}, pos = null, alVerMapa = () => {}, lugares = [], alAbrirLugar = () => {}, dropsMapa = null, diag = {}, alRecargar = () => {}, radio = 3000, alCambiarRadio = () => {}, alComoLlegar = null, destino = null, alCerrarRuta = () => {}, alVerAlbum = () => {}, seguidos = null, preguntaMayor = false, alResponderMayor = () => {} }) {
+export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, alAyuda, avisos, avisoMotivo, alPrenderAvisos, alCerrarAvisos, avisoQr, alCerrarAvisoQr, barrioActual, barrioLejos, barrios = [], visita = null, alVisitar = () => {}, pos = null, alVerMapa = () => {}, lugares = [], alAbrirLugar = () => {}, dropsMapa = null, diag = {}, alRecargar = () => {}, radio = 3000, alCambiarRadio = () => {}, alComoLlegar = null, destino = null, alCerrarRuta = () => {}, alVerAlbum = () => {}, seguidos = null, preguntaMayor = false, alResponderMayor = () => {}, escritorio = false }) {
   const b = barrioActual && barrioActual.barrio;
   const nombreBarrio = (b && b.nombre) || 'Barrio Italia';
   const lugar = b ? (barrioActual.dentro ? `${b.nombre} · ${b.comuna}` : b.nombre) : 'Barrio Italia';
@@ -780,6 +780,11 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         if (filtro === `m:${m.id}`) { setFiltro('todo'); setMomentoId(null); } else { setFiltro(`m:${m.id}`); setMomentoId(m.id); }
       }))}
       {catsZona.map((c) => chip(c, tur ? categoriaTur(c, lang) || textoCategoria(c) : textoCategoria(c), filtro === c, () => setFiltro(filtro === c ? 'todo' : c)))}
+      {escritorio ? (
+        <View accessibilityLabel={t('Delivery: muy pronto', 'Delivery: coming soon')} style={{ height: 38, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: '#BBBBBB', borderStyle: 'dashed', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#999999' }}>🛵 {t('Delivery · pronto', 'Delivery · soon')}</Text>
+        </View>
+      ) : null}
     </ScrollView>
   );
   const enHero = new Set(heroLista.map((d) => d.drop_id));
@@ -1072,7 +1077,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
 
       {moderno ? (
         <>
-          {destino ? (
+          {destino && !escritorio ? (
             <View style={{ paddingTop: 10 }}>
               <Pressable onPress={() => { setElegido(null); alCerrarRuta(); }} accessibilityRole="button"
                 style={{ alignSelf: 'flex-start', marginLeft: 16, height: 38, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.borde, justifyContent: 'center' }}>
