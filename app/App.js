@@ -425,7 +425,7 @@ function Caserito() {
             <Drop drop={dropAbierto} usuario={usuario} siguiendo={seguidos.has(dropAbierto.local_id)} alSeguir={alternarSeguir} alCerrar={() => { setAbierto(null); cargar(); }} alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); setPestana('inicio'); }} />
           ) : fichaLocal ? (
             <FichaLocal localId={fichaLocal} usuario={usuario} pos={pos} drops={dropsDelMapa} lugares={lugares} alVolver={() => setFichaLocal(null)} alAbrir={abrir}
-              alAbrirLugar={(g) => { setFichaLocal(null); setLugarAbierto(g); }} alComoLlegar={(d) => { setFichaLocal(null); setDestino(d); }} />
+              alAbrirLugar={(g) => { setFichaLocal(null); setLugarAbierto(g); }} alComoLlegar={(d) => { setFichaLocal(null); setDestino(d); }} seguidos={seguidos} alSeguir={alternarSeguir} />
           ) : lugarAbierto ? (
             <Plano lugar={lugarAbierto} drops={drops} alAbrir={abrir} alCerrar={() => setLugarAbierto(null)} />
           ) : pestana === 'ayuda' ? (
@@ -436,7 +436,7 @@ function Caserito() {
               barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto}
               avisos={avisos} avisoMotivo={avisoMotivo} alPrenderAvisos={prenderAvisos} alCerrarAvisos={cerrarAvisos} />
           ) : pestana === 'locales' ? (
-            <Locales usuario={usuario} pos={pos} drops={drops} barrios={barrios} lugares={lugares} alAbrir={abrir} alAbrirLugar={setLugarAbierto}
+            <Locales usuario={usuario} pos={pos} drops={drops} barrios={barrios} lugares={lugares} alAbrir={abrir} alAbrirLugar={setLugarAbierto} seguidos={seguidos} alSeguir={alternarSeguir}
               alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); setPestana('inicio'); }} />
           ) : pestana === 'tu' ? (
             <Cuenta key={usuario.id} usuario={usuario} alAyuda={() => setPestana('ayuda')} radio={radio} alCambiarRadio={setRadio} />

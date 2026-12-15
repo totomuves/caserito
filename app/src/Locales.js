@@ -4,6 +4,7 @@ import { supabase, leerPunto } from './supabase';
 import { C, F, R, precio, textoCategoria, tieneCategoria } from './tema';
 import { useIdioma } from './idioma';
 import { ArteLocal } from './arteLocal';
+import Svg, { Path } from 'react-native-svg';
 import { barrioDe, metros } from './barrios';
 
 // Pestaña "Locales": los locales del barrio con sus reseñas verificadas (solo opina quien canjeó).
@@ -34,7 +35,7 @@ function useLocalesConNotas() {
   return { locales, notas };
 }
 
-export default function Locales({ usuario, pos, drops = [], barrios = [], lugares = [], alAbrir, alComoLlegar, alAbrirLugar }) {
+export default function Locales({ usuario, pos, drops = [], barrios = [], lugares = [], alAbrir, alComoLlegar, alAbrirLugar, seguidos = null, alSeguir = null }) {
   const { t, cuad } = useIdioma();
   const { locales, notas } = useLocalesConNotas();
   const auto = barrioDe(pos, barrios).barrio;
@@ -61,7 +62,7 @@ export default function Locales({ usuario, pos, drops = [], barrios = [], lugare
 
   if (abierto) {
     const l = locales.find((x) => x.id === abierto);
-    if (l) return <Ficha local={l} usuario={usuario} nota={notas[l.id]} drop={dropDe[l.id]} metrosA={distancia(l)} lugares={lugares} t={t} alVolver={() => setAbierto(null)} alAbrir={alAbrir} alComoLlegar={alComoLlegar} alAbrirLugar={alAbrirLugar} />;
+    if (l) return <Ficha local={l} usuario={usuario} nota={notas[l.id]} drop={dropDe[l.id]} metrosA={distancia(l)} lugares={lugares} t={t} alVolver={() => setAbierto(null)} alAbrir={alAbrir} alComoLlegar={alComoLlegar} alAbrirLugar={alAbrirLugar} seguidos={seguidos} alSeguir={alSeguir} />;
   }
 
   return (
@@ -158,7 +159,7 @@ export default function Locales({ usuario, pos, drops = [], barrios = [], lugare
 }
 
 // Ficha de un local abierta desde otra pantalla (ej. tocando su lámina en el Mapa)
-export function FichaLocal({ localId, usuario, pos, drops = [], lugares = [], alVolver, alAbrir, alComoLlegar, alAbrirLugar }) {
+export function FichaLocal({ localId, usuario, pos, drops = [], lugares = [], alVolver, alAbrir, alComoLlegar, alAbrirLugar, seguidos = null, alSeguir = null }) {
   const { t } = useIdioma();
   const [l, setL] = useState(null);
   const [nota, setNota] = useState(null);
@@ -171,10 +172,11 @@ export function FichaLocal({ localId, usuario, pos, drops = [], lugares = [], al
   if (!l) return <View style={{ flex: 1 }} />;
   const drop = drops.find((d) => d.local_id === localId);
   const m = pos && !pos.aprox && l.punto ? metros(pos, l.punto) : null;
-  return <Ficha local={l} usuario={usuario} nota={nota} drop={drop} metrosA={m} lugares={lugares} t={t} alVolver={alVolver} alAbrir={alAbrir} alComoLlegar={alComoLlegar} alAbrirLugar={alAbrirLugar} />;
+  return <Ficha local={l} usuario={usuario} nota={nota} drop={drop} metrosA={m} lugares={lugares} t={t} alVolver={alVolver} alAbrir={alAbrir} alComoLlegar={alComoLlegar} alAbrirLugar={alAbrirLugar} seguidos={seguidos} alSeguir={alSeguir} />;
 }
 
-function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, alAbrir, alComoLlegar, alAbrirLugar }) {
+function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, alAbrir, alComoLlegar, alAbrirLugar, seguidos = null, alSeguir = null }) {
+  const sigo = !!(seguidos && seguidos.has(l.id));
   const [resenas, setResenas] = useState(null);
   const [puedo, setPuedo] = useState(false);
   const [mias, setMias] = useState(0);
@@ -205,10 +207,21 @@ function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, a
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
       {/* Parte amarilla: nombre, nota y dirección */}
       <View style={{ backgroundColor: C.amarillo, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 20, gap: 4 }}>
-        <Pressable onPress={alVolver} accessibilityRole="button" accessibilityLabel={t('Volver', 'Back')}
-          style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-          <Text style={{ fontFamily: F.negrita, fontSize: 18 }}>←</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <Pressable onPress={alVolver} accessibilityRole="button" accessibilityLabel={t('Volver', 'Back')}
+            style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 18 }}>←</Text>
+          </Pressable>
+          {/* Corazón: seguir el local (te avisamos de sus drops y aparece en "De locales que sigues") */}
+          {alSeguir ? (
+            <Pressable onPress={() => alSeguir(l.id)} accessibilityRole="switch" accessibilityState={{ checked: sigo }} hitSlop={6}
+              accessibilityLabel={sigo ? t(`Dejar de seguir a ${l.nombre}`, `Unfollow ${l.nombre}`) : t(`Seguir a ${l.nombre}`, `Follow ${l.nombre}`)}
+              style={{ height: 40, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z" fill={sigo ? C.rojo : 'none'} stroke={C.negro} strokeWidth={2} strokeLinejoin="round" /></Svg>
+              <Text style={{ fontFamily: F.negrita, fontSize: 13 }}>{sigo ? t('Lo sigo', 'Following') : t('Seguir', 'Follow')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
         <Text style={{ fontFamily: F.negrita, fontSize: 30, lineHeight: 32, letterSpacing: -1 }}>{l.nombre}</Text>
         <Text style={{ fontFamily: F.media, fontSize: 14, color: C.negro }}>
           {nota ? <><Estrellas valor={nota.promedio} tam={14} /> {String(nota.promedio).replace('.', ',')} · {nota.cantidad} {t('reseñas', 'reviews')} · </> : ''}{textoCategoria(l.categoria)}
