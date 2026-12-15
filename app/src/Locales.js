@@ -5,6 +5,7 @@ import { C, F, R, precio, textoCategoria, tieneCategoria } from './tema';
 import { useIdioma } from './idioma';
 import { ArteLocal } from './arteLocal';
 import Svg, { Path } from 'react-native-svg';
+import { estadoHorario, semana } from './horario';
 import { barrioDe, metros } from './barrios';
 
 // Pestaña "Locales": los locales del barrio con sus reseñas verificadas (solo opina quien canjeó).
@@ -177,6 +178,14 @@ export function FichaLocal({ localId, usuario, pos, drops = [], lugares = [], al
 
 function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, alAbrir, alComoLlegar, alAbrirLugar, seguidos = null, alSeguir = null }) {
   const sigo = !!(seguidos && seguidos.has(l.id));
+  // Horario (opcional, SQL 041): se pide aparte para que nada falle si la columna aún no existe
+  const [horario, setHorario] = useState(null);
+  const [verSemana, setVerSemana] = useState(false);
+  useEffect(() => {
+    setHorario(null); setVerSemana(false);
+    supabase.from('locales').select('horario').eq('id', l.id).maybeSingle().then(({ data, error }) => { if (!error && data) setHorario(data.horario || null); });
+  }, [l.id]);
+  const estadoH = estadoHorario(horario);
   const [resenas, setResenas] = useState(null);
   const [puedo, setPuedo] = useState(false);
   const [mias, setMias] = useState(0);
@@ -227,6 +236,23 @@ function Ficha({ local: l, usuario, nota, drop, metrosA, lugares, t, alVolver, a
           {nota ? <><Estrellas valor={nota.promedio} tam={14} /> {String(nota.promedio).replace('.', ',')} · {nota.cantidad} {t('reseñas', 'reviews')} · </> : ''}{textoCategoria(l.categoria)}
         </Text>
         {l.direccion ? <Text style={{ fontFamily: F.negrita, fontSize: 14, color: C.negro }}>📍 {l.direccion}</Text> : null}
+        {estadoH ? (
+          <Pressable onPress={() => setVerSemana(!verSemana)} accessibilityRole="button" accessibilityState={{ expanded: verSemana }} hitSlop={6}
+            style={{ alignSelf: 'flex-start', marginTop: 6, minHeight: 32, paddingHorizontal: 12, borderRadius: 12, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: estadoH.abierto ? (estadoH.pronto ? '#E8A400' : '#1A9E4B') : C.rojo }} />
+            <Text style={{ fontFamily: F.negrita, fontSize: 13 }}>{estadoH.texto}  {verSemana ? '▲' : '▼'}</Text>
+          </Pressable>
+        ) : null}
+        {estadoH && verSemana ? (
+          <View style={{ marginTop: 6, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, gap: 4 }}>
+            {semana(horario).map((x) => (
+              <View key={x.d} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: x.d === new Date().getDay() ? F.negrita : F.media, fontSize: 13 }}>{x.dia}</Text>
+                <Text style={{ fontFamily: x.d === new Date().getDay() ? F.negrita : F.media, fontSize: 13, color: x.texto === 'Cerrado' ? C.gris : C.negro }}>{x.texto}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </View>
       <View style={{ paddingHorizontal: 18, paddingTop: 14, gap: 10 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>

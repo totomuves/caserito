@@ -14,6 +14,14 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
   const [categorias, setCategorias] = useState(local ? (local.categorias && local.categorias.length ? local.categorias : [local.categoria]) : []);
   const [cocina, setCocina] = useState((local && local.cocina_pais) || 'Chilena');
   const [estrella, setEstrella] = useState((local && local.producto_estrella) || '');
+  // Horario de atención (opcional, SQL 041): { "0": [["10:00","15:00"]], ... } 0 = domingo
+  const [conHorario, setConHorario] = useState(!!(local && local.horario));
+  const [horario, setHorario] = useState(() => {
+    const base = {};
+    [0, 1, 2, 3, 4, 5, 6].forEach((d) => { const t = local && local.horario && local.horario[String(d)]; base[d] = t && t[0] ? { abierto: true, a: t[0][0], c: t[0][1] } : { abierto: !local || !local.horario ? d !== 0 : false, a: '10:00', c: '20:00' }; });
+    return base;
+  });
+  const cambiarDia = (d, x) => setHorario((h) => ({ ...h, [d]: { ...h[d], ...x } }));
   const [repNecesarias, setRepNecesarias] = useState((local && local.repetidas_necesarias) || '');
   const [repPremio, setRepPremio] = useState((local && local.repetidas_premio) || '');
   const [direccion, setDireccion] = useState((local && local.direccion) || '');
@@ -122,6 +130,12 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
       campos.repetidas_necesarias = repNecesarias && repPremio.trim() ? Math.min(20, Math.max(2, Number(repNecesarias))) : null;
       campos.repetidas_premio = repNecesarias && repPremio.trim() ? repPremio.trim() : null;
     }
+    // Horario: solo si el local lo activó o si ya existe la columna (para poder quitarlo)
+    if (conHorario) {
+      const h = {};
+      [0, 1, 2, 3, 4, 5, 6].forEach((d) => { h[String(d)] = horario[d].abierto && horario[d].a && horario[d].c ? [[horario[d].a, horario[d].c]] : []; });
+      campos.horario = h;
+    } else if (local && 'horario' in local) campos.horario = null;
     if (pos) campos.ubicacion = `SRID=4326;POINT(${pos.lng} ${pos.lat})`;
     if (donde === 'lugar' && lugar) campos.ubicacion = `SRID=4326;POINT(${lugar.lng} ${lugar.lat})`; // adentro de un mall el GPS falla: usamos el punto del mall
     const r = editando
@@ -207,6 +221,38 @@ export default function ConfigurarLocal({ usuario, local, alGuardar, alCancelar,
       <label className="campo">Tu producto estrella (para la lámina del álbum)
         <input value={estrella} onChange={(e) => setEstrella(e.target.value)} placeholder="Ej: arepa, cortado, vinilo, chaqueta vintage" />
       </label>
+      <div className="tarjeta">
+        <b>Horario de atención <span className="ayuda" style={{ fontWeight: 400 }}>(opcional)</span></b>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
+          <input type="checkbox" checked={conHorario} onChange={(e) => setConHorario(e.target.checked)} />
+          Mostrar mi horario en la app (“Abierto · cierra 22:00”)
+        </label>
+        {conHorario ? (
+          <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+              <div key={d} style={{ display: 'grid', gridTemplateColumns: '96px auto 1fr', gap: 8, alignItems: 'center' }}>
+                <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 700 }}>
+                  <input type="checkbox" checked={horario[d].abierto} onChange={(e) => cambiarDia(d, { abierto: e.target.checked })} />
+                  {['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][d]}
+                </label>
+                {horario[d].abierto ? (
+                  <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input type="time" value={horario[d].a} onChange={(e) => cambiarDia(d, { a: e.target.value })} style={{ minHeight: 40 }} aria-label="Abre" />
+                    a
+                    <input type="time" value={horario[d].c} onChange={(e) => cambiarDia(d, { c: e.target.value })} style={{ minHeight: 40 }} aria-label="Cierra" />
+                  </span>
+                ) : <span className="ayuda">Cerrado</span>}
+                <span />
+              </div>
+            ))}
+            <button type="button" className="boton" style={{ justifySelf: 'start', minHeight: 40, fontSize: 14 }}
+              onClick={() => setHorario((h) => { const n = { ...h }; [2, 3, 4, 5, 6, 0].forEach((d) => { n[d] = { ...h[1] }; }); return n; })}>
+              Copiar el lunes a todos los días
+            </button>
+            <span className="ayuda">Si cierras después de medianoche, pon la hora tal cual (ej. 20:00 a 02:00).</span>
+          </div>
+        ) : null}
+      </div>
       <div className="tarjeta">
         <b>Láminas repetidas</b>
         <p className="ayuda">Cada vez que un caserito vuelve a canjear en tu local, gana una lámina repetida. Elige qué le das cuando junta varias: es un buen motivo para que vuelva.</p>
