@@ -281,21 +281,66 @@ export function AjustesCasa() {
   );
 }
 
+// ---------- Contacto de emergencia ----------
+export function useContacto() {
+  const [contacto, setC] = useState(null);
+  const leer = () => AsyncStorage.getItem(CLAVE_CONTACTO).then((c) => {
+    if (!c) return setC(null);
+    try { const x = JSON.parse(c); setC(x && x.tel ? x : null); } catch (e) { setC({ tel: c, nombre: '' }); } // formato antiguo: solo el número
+  }).catch(() => {});
+  useEffect(() => { leer(); oyentes.add(leer); return () => oyentes.delete(leer); }, []);
+  return {
+    contacto,
+    guardarContacto: async (c) => { if (c && c.tel) await AsyncStorage.setItem(CLAVE_CONTACTO, JSON.stringify(c)); else await AsyncStorage.removeItem(CLAVE_CONTACTO); oyentes.forEach((f) => f()); },
+  };
+}
+const limpiarTel = (t) => {
+  let n = String(t || '').replace(/[^0-9+]/g, '');
+  if (/^9\d{8}$/.test(n)) n = `+56${n}`; // celular chileno sin código
+  if (/^569\d{8}$/.test(n)) n = `+${n}`;
+  return n;
+};
+function esIOS() {
+  if (Platform.OS === 'ios') return true;
+  return Platform.OS === 'web' && typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+}
+export function textoSOS(pos, extra = '') {
+  const ubic = pos && !pos.aprox ? `https://maps.google.com/?q=${pos.lat.toFixed(6)},${pos.lng.toFixed(6)}` : '(sin ubicación)';
+  return `🆘 ESTOY EN APUROS. Iba caminando a mi casa. Mi ubicación: ${ubic}${extra ? ` · Cómo me veo: ${extra}` : ''} (Dropper)`;
+}
+// SMS: no necesita internet. El teléfono lo deja listo, solo falta tocar Enviar.
+export function enviarSMS(tel, texto) {
+  const n = limpiarTel(tel);
+  return Linking.openURL(`sms:${n}${esIOS() ? '&' : '?'}body=${encodeURIComponent(texto)}`);
+}
+export function enviarWhatsApp(tel, texto) {
+  return Linking.openURL(`https://wa.me/${limpiarTel(tel).replace('+', '')}?text=${encodeURIComponent(texto)}`);
+}
+
 // ---------- ¿Estás en apuros? ----------
 // Nada se sube a Dropper: la foto y la descripción salen directo de tu teléfono a tu contacto de confianza.
 export function HojaApuro({ visible, alCerrar, pos }) {
   const { t } = useIdioma();
+  const { contacto, guardarContacto } = useContacto();
   const [paso, setPaso] = useState('pregunta'); // pregunta | apuro
   const [foto, setFoto] = useState(null);
   const [desc, setDesc] = useState('');
-  const [contacto, setContacto] = useState('');
+  const [tel, setTel] = useState('');
+  const [nombre, setNombre] = useState('');
   const [estado, setEstado] = useState('');
-  useEffect(() => {
-    if (!visible) return;
-    setPaso('pregunta'); setFoto(null); setDesc(''); setEstado('');
-    AsyncStorage.getItem(CLAVE_CONTACTO).then((c) => setContacto(c || '')).catch(() => {});
-  }, [visible]);
+  useEffect(() => { if (visible) { setPaso('pregunta'); setFoto(null); setDesc(''); setEstado(''); } }, [visible]);
 
+  // Un toque: "Estoy en apuros" abre altiro el SMS a tu contacto con tu ubicación
+  function apuros() {
+    setPaso('apuro');
+    if (contacto) enviarSMS(contacto.tel, textoSOS(pos)).catch(() => {});
+  }
+  async function guardarYEnviar(via) {
+    const n = limpiarTel(tel);
+    if (n.replace('+', '').length < 8) { setEstado(t('Escribe un número válido.', 'Enter a valid number.')); return; }
+    await guardarContacto({ tel: n, nombre: nombre.trim() });
+    via === 'wa' ? enviarWhatsApp(n, textoSOS(pos, desc.trim())) : enviarSMS(n, textoSOS(pos, desc.trim()));
+  }
   async function sacarFoto() {
     try {
       const permiso = await ImagePicker.requestCameraPermissionsAsync();
@@ -305,17 +350,8 @@ export function HojaApuro({ visible, alCerrar, pos }) {
       if (!r.canceled && r.assets && r.assets[0]) setFoto(r.assets[0]);
     } catch (e) { setEstado(t('No se pudo abrir la cámara. Describe cómo te ves.', 'Camera unavailable.')); }
   }
-
-  const mensaje = () => {
-    const ubic = pos && !pos.aprox ? `https://maps.google.com/?q=${pos.lat.toFixed(6)},${pos.lng.toFixed(6)}` : t('(sin ubicación)', '(no location)');
-    return `🆘 Estoy en apuros. Iba caminando a mi casa.\nMi ubicación: ${ubic}${desc.trim() ? `\nCómo me veo: ${desc.trim()}` : ''}\n(Enviado desde Dropper)`;
-  };
-
-  async function enviar() {
-    const tel = contacto.replace(/[^0-9+]/g, '');
-    if (tel) AsyncStorage.setItem(CLAVE_CONTACTO, tel).catch(() => {});
-    const texto = mensaje();
-    // 1) Web con compartir archivos: va la foto + el texto (eliges WhatsApp y tu contacto)
+  async function compartirFoto() {
+    const texto = textoSOS(pos, desc.trim());
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.share) {
       try {
         let files;
@@ -325,20 +361,15 @@ export function HojaApuro({ visible, alCerrar, pos }) {
           if (navigator.canShare && navigator.canShare({ files: [f] })) files = [f];
         }
         await navigator.share(files ? { text: texto, files } : { text: texto });
-        setEstado(t('Enviado. Si puedes, llama al 133.', 'Sent.'));
         return;
       } catch (e) { if (e && e.name === 'AbortError') return; }
     }
-    // 2) WhatsApp directo a tu contacto (solo texto)
-    if (tel) {
-      await Linking.openURL(`https://wa.me/${tel.replace('+', '')}?text=${encodeURIComponent(texto)}`);
-      return;
-    }
-    // 3) Compartir del teléfono
+    if (contacto) { enviarWhatsApp(contacto.tel, texto); return; }
     try { await Share.share({ message: texto }); } catch (e) { setEstado(t('No se pudo compartir.', 'Could not share.')); }
   }
 
   const boton = (extra = {}) => ({ minHeight: 52, borderRadius: 16, borderWidth: 2, borderColor: C.negro, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: '#FFFFFF', ...extra });
+  const quien = contacto ? (contacto.nombre || contacto.tel) : '';
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
@@ -350,29 +381,56 @@ export function HojaApuro({ visible, alCerrar, pos }) {
               <Pressable onPress={alCerrar} accessibilityRole="button" style={boton({ backgroundColor: C.negro })}>
                 <Text style={{ fontFamily: F.negrita, fontSize: 17, color: '#FFFFFF', textAlign: 'center' }}>👍 {t('Todo bien', "I'm fine")}</Text>
               </Pressable>
-              <Pressable onPress={() => setPaso('apuro')} accessibilityRole="button" style={boton({ backgroundColor: C.rojo })}>
-                <Text style={{ fontFamily: F.negrita, fontSize: 17, color: '#FFFFFF', textAlign: 'center' }}>🆘 {t('Estoy en apuros', 'I need help')}</Text>
+              <Pressable onPress={apuros} accessibilityRole="button" style={boton({ backgroundColor: C.rojo, minHeight: 64 })}>
+                <Text style={{ fontFamily: F.negrita, fontSize: 18, color: '#FFFFFF', textAlign: 'center' }}>🆘 {t('Estoy en apuros', 'I need help')}</Text>
+                {quien ? <Text style={{ fontFamily: F.media, fontSize: 12, color: '#FFFFFF', textAlign: 'center' }}>{t(`Avisa a ${quien} con tu ubicación`, `Alerts ${quien}`)}</Text> : null}
               </Pressable>
             </>
           ) : (
             <>
               <Text style={{ fontFamily: F.negrita, fontSize: 26, letterSpacing: -0.6, color: '#FFFFFF' }}>🆘 {t('Pide ayuda', 'Get help')}</Text>
+              {contacto ? (
+                <>
+                  <Pressable onPress={() => enviarSMS(contacto.tel, textoSOS(pos, desc.trim()))} accessibilityRole="button" style={boton({ backgroundColor: C.negro, minHeight: 60 })}>
+                    <Text style={{ fontFamily: F.negrita, fontSize: 17, color: '#FFFFFF', textAlign: 'center' }}>💬 {t(`SMS "Estoy en apuros" a ${quien}`, `SMS to ${quien}`)}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => enviarWhatsApp(contacto.tel, textoSOS(pos, desc.trim()))} accessibilityRole="button" style={boton()}>
+                    <Text style={{ fontFamily: F.negrita, fontSize: 15, textAlign: 'center' }}>{t(`O por WhatsApp a ${quien}`, `Or WhatsApp ${quien}`)}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{t('¿A quién avisamos? (queda guardado para la próxima)', 'Who should we alert?')}</Text>
+                  <TextInput value={tel} onChangeText={(v) => { setTel(v); setEstado(''); }} keyboardType="phone-pad" placeholder="+56 9 1234 5678" placeholderTextColor="#8A8A8A" style={[boton(), { fontFamily: F.media, fontSize: 16 }]} />
+                  <TextInput value={nombre} onChangeText={setNombre} placeholder={t('Nombre (ej. Mamá)', 'Name')} placeholderTextColor="#8A8A8A" style={[boton(), { fontFamily: F.media, fontSize: 15 }]} />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Pressable onPress={() => guardarYEnviar('sms')} accessibilityRole="button" style={boton({ flex: 1, backgroundColor: C.negro })}>
+                      <Text style={{ fontFamily: F.negrita, fontSize: 15, color: '#FFFFFF', textAlign: 'center' }}>💬 SMS</Text>
+                    </Pressable>
+                    <Pressable onPress={() => guardarYEnviar('wa')} accessibilityRole="button" style={boton({ flex: 1 })}>
+                      <Text style={{ fontFamily: F.negrita, fontSize: 15, textAlign: 'center' }}>WhatsApp</Text>
+                    </Pressable>
+                  </View>
+                </>
+              )}
               <Pressable onPress={() => Linking.openURL('tel:133')} accessibilityRole="button" style={boton()}>
-                <Text style={{ fontFamily: F.negrita, fontSize: 18, textAlign: 'center' }}>📞 {t('Llamar al 133 (Carabineros)', 'Call 133 (police)')}</Text>
+                <Text style={{ fontFamily: F.negrita, fontSize: 17, textAlign: 'center' }}>📞 {t('Llamar al 133 (Carabineros)', 'Call 133 (police)')}</Text>
               </Pressable>
-              <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF', marginTop: 6 }}>{t('Avisa a alguien de confianza dónde estás y cómo te ves:', 'Tell someone you trust:')}</Text>
-              <Pressable onPress={sacarFoto} accessibilityRole="button" style={boton({ flexDirection: 'row', alignItems: 'center', gap: 10 })}>
-                {foto ? <Image source={{ uri: foto.uri }} style={{ width: 44, height: 44, borderRadius: 10 }} /> : null}
-                <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>📷 {foto ? t('Otra foto', 'Retake') : t('Sácate una foto', 'Take a selfie')}</Text>
-              </Pressable>
-              <TextInput value={desc} onChangeText={setDesc} multiline placeholder={t('O describe cómo te ves: ropa, pelo, mochila…', 'Or describe how you look')} placeholderTextColor="#8A8A8A"
-                style={[boton({ minHeight: 70, paddingVertical: 10 }), { fontFamily: F.media, fontSize: 15, textAlignVertical: 'top' }]} />
-              <TextInput value={contacto} onChangeText={setContacto} keyboardType="phone-pad" placeholder={t('WhatsApp de tu contacto: +569…', 'Contact WhatsApp: +569…')} placeholderTextColor="#8A8A8A"
-                style={[boton(), { fontFamily: F.media, fontSize: 15 }]} />
-              <Pressable onPress={enviar} accessibilityRole="button" style={boton({ backgroundColor: C.negro })}>
-                <Text style={{ fontFamily: F.negrita, fontSize: 17, color: '#FFFFFF', textAlign: 'center' }}>{t('Enviar mi ubicación', 'Send my location')}{foto || desc.trim() ? t(' y cómo me veo', ' and how I look') : ''}</Text>
-              </Pressable>
-              <Text style={{ fontFamily: F.media, fontSize: 12, color: '#FFFFFF' }}>{t('No se guarda en Dropper: sale directo desde tu teléfono.', 'Nothing is stored by Dropper.')}</Text>
+              <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF', marginTop: 4 }}>{t('Si puedes, agrega cómo te ves:', 'If you can, add how you look:')}</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable onPress={sacarFoto} accessibilityRole="button" style={boton({ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 })}>
+                  {foto ? <Image source={{ uri: foto.uri }} style={{ width: 36, height: 36, borderRadius: 8 }} /> : null}
+                  <Text style={{ fontFamily: F.negrita, fontSize: 14 }}>📷 {foto ? t('Otra', 'Retake') : t('Selfie', 'Selfie')}</Text>
+                </Pressable>
+                {foto ? (
+                  <Pressable onPress={compartirFoto} accessibilityRole="button" style={boton({ flex: 1, backgroundColor: C.negro })}>
+                    <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF', textAlign: 'center' }}>{t('Enviar foto', 'Send photo')}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <TextInput value={desc} onChangeText={setDesc} multiline placeholder={t('Ropa, pelo, mochila… (se suma al mensaje)', 'Clothes, hair…')} placeholderTextColor="#8A8A8A"
+                style={[boton({ minHeight: 64, paddingVertical: 10 }), { fontFamily: F.media, fontSize: 15, textAlignVertical: 'top' }]} />
+              <Text style={{ fontFamily: F.media, fontSize: 12, color: '#FFFFFF' }}>{t('Nada se guarda en Dropper: sale directo desde tu teléfono.', 'Nothing is stored by Dropper.')}</Text>
               {estado ? <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{estado}</Text> : null}
               <Pressable onPress={alCerrar} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', padding: 6 }}>
                 <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF', textDecorationLine: 'underline' }}>{t('Cerrar', 'Close')}</Text>
@@ -382,5 +440,38 @@ export function HojaApuro({ visible, alCerrar, pos }) {
         </ScrollView>
       </View>
     </Modal>
+  );
+}
+
+// Para la pestaña Tú: número de emergencia
+export function AjustesContacto() {
+  const { t } = useIdioma();
+  const { contacto, guardarContacto } = useContacto();
+  const [tel, setTel] = useState('');
+  const [nombre, setNombre] = useState('');
+  const [ok, setOk] = useState('');
+  useEffect(() => { setTel(contacto ? contacto.tel : ''); setNombre(contacto ? contacto.nombre || '' : ''); }, [contacto && contacto.tel, contacto && contacto.nombre]);
+  const campo = { minHeight: 44, borderRadius: 14, borderWidth: 2, borderColor: C.negro, paddingHorizontal: 12, fontFamily: F.media, fontSize: 15, backgroundColor: '#FFFFFF' };
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ fontFamily: F.normal, fontSize: 14 }}>{t('Si vas caminando a casa y estás en apuros, con un toque le llega un SMS "Estoy en apuros" con tu ubicación.', 'One tap sends an SOS SMS with your location.')}</Text>
+      <TextInput value={tel} onChangeText={(v) => { setTel(v); setOk(''); }} keyboardType="phone-pad" placeholder="+56 9 1234 5678" placeholderTextColor="#8A8A8A" style={campo} />
+      <TextInput value={nombre} onChangeText={(v) => { setNombre(v); setOk(''); }} placeholder={t('Nombre (ej. Mamá)', 'Name')} placeholderTextColor="#8A8A8A" style={campo} />
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <Pressable onPress={async () => {
+          const n = limpiarTel(tel);
+          if (n.replace('+', '').length < 8) { setOk(t('Número no válido', 'Invalid number')); return; }
+          await guardarContacto({ tel: n, nombre: nombre.trim() }); setOk(t('Guardado ✓', 'Saved ✓'));
+        }} accessibilityRole="button" style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 14, backgroundColor: C.negro, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{t('Guardar', 'Save')}</Text>
+        </Pressable>
+        {contacto ? (
+          <Pressable onPress={() => { guardarContacto(null); setOk(''); }} accessibilityRole="button" hitSlop={8}>
+            <Text style={{ fontFamily: F.negrita, fontSize: 13, textDecorationLine: 'underline' }}>{t('Borrar', 'Delete')}</Text>
+          </Pressable>
+        ) : null}
+        {ok ? <Text style={{ fontFamily: F.negrita, fontSize: 13 }}>{ok}</Text> : null}
+      </View>
+    </View>
   );
 }

@@ -6,7 +6,7 @@ import { Ola, Boton } from './componentes';
 import { useIdioma, SelectorIdioma } from './idioma';
 import Honor from './Honor';
 import { Posters } from './Album';
-import { AjustesCasa } from './ACasa';
+import { AjustesCasa, AjustesContacto } from './ACasa';
 
 // "Tú": cuenta del caserito, apodo, idioma y comentarios de la beta
 const campo = { minHeight: 48, borderWidth: 2, borderColor: C.borde, borderRadius: R(16), backgroundColor: '#FFFFFF', paddingHorizontal: 12, fontFamily: F.normal, fontSize: 16, color: C.negro };
@@ -81,6 +81,11 @@ export default function Cuenta({ usuario, alAyuda, radio = 3000, alCambiarRadio 
       <View style={tarjeta}>
         <Text style={{ ...letrista, fontSize: 18 }}>{t('LLÉVAME A CASA', 'TAKE ME HOME')}</Text>
         <AjustesCasa />
+      </View>
+
+      <View style={tarjeta}>
+        <Text style={{ ...letrista, fontSize: 18 }}>{t('🆘 NÚMERO DE EMERGENCIA', '🆘 EMERGENCY CONTACT')}</Text>
+        <AjustesContacto />
       </View>
 
       <View style={tarjeta}>
