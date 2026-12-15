@@ -46,6 +46,22 @@ export function cocinasDe(d) {
 // Categorías de cada momento del día (para el filtro del Inicio)
 const CATS_MOMENTO = { desayuno: ['cafe', 'dulce', 'almacen'], almuerzo: ['comer', 'cafe', 'dulce'], once: ['cafe', 'dulce'], comida: ['comer', 'tomar', 'envivo', 'musica'] };
 const DE_COMIDA = ['comer', 'cafe', 'tomar', 'dulce', 'almacen'];
+// Horario de cada momento (en horas, 24 = medianoche). El fin de semana se estiran y se topan (brunch, almuerzo largo)
+const HORARIO_MOMENTO = {
+  semana: { desayuno: [6, 11], almuerzo: [11.5, 16], once: [16, 20], comida: [19, 27] },
+  finde: { desayuno: [8, 13], almuerzo: [12, 17.5], once: [16, 20.5], comida: [19, 27] },
+};
+function momentosActivos(fecha = new Date()) {
+  let h = fecha.getHours() + fecha.getMinutes() / 60;
+  const dia = fecha.getDay();
+  // la madrugada cuenta como la noche anterior (viernes 1 AM sigue siendo "comida" del viernes)
+  const madrugada = h < 5;
+  if (madrugada) h += 24;
+  const diaReal = madrugada ? (dia + 6) % 7 : dia;
+  const finde = diaReal === 0 || diaReal === 6 || (diaReal === 5 && h >= 19); // viernes en la noche ya es finde
+  const tabla = finde ? HORARIO_MOMENTO.finde : HORARIO_MOMENTO.semana;
+  return Object.keys(tabla).filter((k) => h >= tabla[k][0] && h < tabla[k][1]);
+}
 
 // Reloj que corre solo (no re-dibuja todo el Inicio cada segundo)
 function Reloj({ hasta, style }) {
@@ -745,6 +761,8 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       );
     }} />
   );
+  // Solo los momentos que están en su horario ahora y que tienen drops en la zona
+  const activosAhora = momentosActivos();
   // Botonera: Todos · momentos del día · categorías de los locales con drops en la zona (Diseño, Ropa…)
   const catsZona = [...new Set([...drops.map((d) => d.categoria).filter((c) => c && !DE_COMIDA.includes(c)), ...(filtro !== 'todo' && !filtro.startsWith('m:') ? [filtro] : [])])];
   const chip = (key, texto, activo, onPress) => (
@@ -756,7 +774,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   const botonesMomento = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
       {chip('todo', t('Todos', 'All'), filtro === 'todo', () => { setFiltro('todo'); setMomentoId(null); })}
-      {Object.values(MOMENTOS).map((m) => chip(m.id, m.boton, filtro === `m:${m.id}`, () => {
+      {Object.values(MOMENTOS).filter((m) => filtro === `m:${m.id}` || (activosAhora.includes(m.id) && drops.some((d) => (CATS_MOMENTO[m.id] || []).some((c) => tieneCategoria(d, c))))).map((m) => chip(m.id, m.boton, filtro === `m:${m.id}`, () => {
         if (filtro === `m:${m.id}`) { setFiltro('todo'); setMomentoId(null); } else { setFiltro(`m:${m.id}`); setMomentoId(m.id); }
       }))}
       {catsZona.map((c) => chip(c, tur ? categoriaTur(c, lang) || textoCategoria(c) : textoCategoria(c), filtro === c, () => setFiltro(filtro === c ? 'todo' : c)))}
