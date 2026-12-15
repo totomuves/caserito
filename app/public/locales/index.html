@@ -71,8 +71,6 @@
   details p { margin:10px 0 0; }
   .cierre { background:var(--amarillo); border-radius:32px; padding:40px; margin:52px 0 0; }
   .cierre p { color:var(--negro); font-size:19px; }
-  footer { max-width:1040px; margin:0 auto; padding:40px 22px 60px; color:var(--tx); display:flex; gap:10px; flex-direction:column; }
-  footer .letrista { color:var(--negro); font-size:22px; }
   :focus-visible { outline:3px solid var(--rojo); outline-offset:3px; }
 </style>
 </head>
@@ -209,10 +207,8 @@
   </section>
 </main>
 
-<footer>
-  <span class="letrista">¿TU LOCAL YA ESTÁ EN DROPPER?</span>
-  Dropper · Tu barrio te tiene ofertas
-</footer>
+<footer id="pie"></footer>
+<script src="/pie.js?v=1"></script>
 
 <script>
   // Número de WhatsApp de contacto (solo dígitos, con 56). Si está vacío, el botón no se muestra.

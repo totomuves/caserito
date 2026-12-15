@@ -93,10 +93,6 @@
   .tienda b { font-size:18px; line-height:1.1; }
   .tienda.pronto { opacity:.55; cursor:default; }
   @media (max-width:700px) { .descargar { grid-template-columns:1fr; padding:28px; } .qr { justify-self:center; } }
-  footer { padding:50px 0 60px; color:var(--tx); font-size:15px; }
-  footer .ancho { display:flex; gap:22px; flex-wrap:wrap; align-items:center; }
-  footer img { height:26px; }
-  footer a { font-weight:700; text-decoration:none; }
   :focus-visible { outline:3px solid var(--ro); outline-offset:3px; }
 </style>
 </head>
@@ -227,15 +223,8 @@
   </div>
 </section>
 
-<footer>
-  <div class="ancho">
-    <img src="/marca/dropper-icono.svg?v=4" alt="" style="height:44px;border-radius:10px"><img src="/marca/dropper-letras.svg?v=4" alt="Dropper">
-    <span>Ofertas cortas de tu barrio · Santiago de Chile</span>
-    <a href="/">App</a>
-    <a href="/locales/">Dossier locales</a>
-    <a href="https://local.dropper.site">Panel de locales</a>
-  </div>
-</footer>
+<footer id="pie"></footer>
+<script src="/pie.js?v=1"></script>
 
 <script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { supabase, explicar } from './supabase';
 import { C, F, letrista, R, ESTILO } from './tema';
 import { Ola, Boton } from './componentes';
@@ -98,6 +98,25 @@ export default function Cuenta({ usuario, alAyuda, radio = 3000, alCambiarRadio 
 
       <Comentarios />
       {ESTILO === 'moderno' ? <><Posters t={t} /><Honor usuario={usuario} t={t} /></> : null}
+
+      {/* Pie: lo legal y el contacto (mismas páginas que dropper.site) */}
+      <View style={{ marginHorizontal: 16, marginTop: 24, marginBottom: 8, backgroundColor: C.negro, borderRadius: R(24), padding: 18, gap: 12 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {[
+            ['/bases/', t('Bases de los drops', 'Drop rules')],
+            ['/terminos/', t('Términos', 'Terms')],
+            ['/privacidad/', t('Privacidad', 'Privacy')],
+            ['/contacto/', t('Contacto', 'Contact')],
+            ['/locales/', t('Suma tu local', 'Add your place')],
+          ].map(([ruta, texto]) => (
+            <Pressable key={ruta} onPress={() => Linking.openURL(`https://dropper.site${ruta}`)} accessibilityRole="link"
+              style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#333333', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 13, color: '#FFFFFF' }}>{texto}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={{ fontFamily: F.media, fontSize: 12, color: '#999999' }}>© {new Date().getFullYear()} Dropper · Santiago de Chile</Text>
+      </View>
     </ScrollView>
   );
 }
