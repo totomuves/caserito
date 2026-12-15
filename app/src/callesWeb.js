@@ -96,3 +96,21 @@ export const CSS_CALLES = (sel) => `
   ${sel} { background:#FFFFFF; isolation:isolate; }
   ${sel} .leaflet-tile-pane { mix-blend-mode: multiply; filter: grayscale(1) brightness(1.03) contrast(1.12); }
 `;
+
+// Fondo del mapa en dos capas: calles sin nombres + los nombres aparte.
+// Con la brújula, si el mapa queda dado vuelta (mirando al sur), los nombres se verían al revés:
+// en ese caso se esconden y quedan solo las calles (las indicaciones de la ruta dicen igual el nombre).
+export function capasMapa(L, m, llave) {
+  if (!llave) {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
+    return null;
+  }
+  L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png?key=${llave}`, { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(m);
+  return L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png?key=${llave}`, { maxZoom: 19, zIndex: 5 }).addTo(m);
+}
+export function etiquetasDerechas(m, capa, rumbo) {
+  if (!m || !capa) return;
+  const derecho = Math.cos(((rumbo || 0) * Math.PI) / 180) > -0.17; // hasta ~100° de giro se leen bien
+  if (derecho && !m.hasLayer(capa)) capa.addTo(m);
+  else if (!derecho && m.hasLayer(capa)) m.removeLayer(capa);
+}

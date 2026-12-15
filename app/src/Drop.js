@@ -276,7 +276,7 @@ function TarjetaRonda({ ronda, codigo, t }) {
         <QRCode value={codigo} size={170} />
       </View>
       <Text style={{ ...letrista, fontSize: 24, letterSpacing: 4, color: estilo.tinta }}>{codigo.slice(0, 4)} {codigo.slice(4)}</Text>
-      <Text style={{ fontFamily: F.negrita, fontSize: 12, color: estilo.tinta }}>{new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</Text>
+      <Text style={{ fontFamily: F.negrita, fontSize: 12, color: estilo.tinta }}>{new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })}</Text>
     </View>
   );
 }

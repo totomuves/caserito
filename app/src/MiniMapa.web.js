@@ -5,7 +5,7 @@ import { useCoordenadas, useLocalesMapa, useTiendasOsm, especialidad, traerRuta,
 import { caminar } from './Drop';
 import { arteHtml } from './arteLocal';
 import { brujulaGuardada, guardarBrujula } from './rumbo';
-import { conectarCalles, CSS_CALLES } from './callesWeb';
+import { conectarCalles, CSS_CALLES, capasMapa, etiquetasDerechas } from './callesWeb';
 import { CSS_PINES, laminaPinHtml, tamLamina, posterPinHtml, tamPoster, separarPines } from './pinesWeb';
 
 const L = require('leaflet');
@@ -52,6 +52,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
   const capaRadio = useRef(null);
   const ultimoCentro = useRef(null);
   const rumboRef = useRef(0);
+  const capaNombres = useRef(null);
   const ultimaVista = useRef('');
   const capaRuta = useRef(null);
   const caja = useRef(null);
@@ -116,9 +117,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     caja.current.classList.add('droper-mini');
     if (ESTILO === 'moderno') caja.current.classList.add('moderno');
     const m = L.map(caja.current, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: 'center', touchZoom: 'center', minZoom: 9, maxZoom: 19, zoomSnap: 0, zoomDelta: 0.5, boxZoom: false, keyboard: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false });
-    L.tileLayer(LLAVE_CARTO
-      ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${LLAVE_CARTO}`
-      : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(m);
+    capaNombres.current = capasMapa(L, m, LLAVE_CARTO);
     m.setView([centro.lat, centro.lng], 17, { animate: false });
     capa.current = L.layerGroup().addTo(m);
     capaRuta.current = L.layerGroup().addTo(m);
@@ -160,6 +159,8 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     const m = mapa.current;
     if (m && centro) { ultimoCentro.current = [centro.lat, centro.lng]; centrarEn(m, [centro.lat, centro.lng], null, barraRef.current, rumboRef.current, true); }
   }
+
+  useEffect(() => { etiquetasDerechas(mapa.current, capaNombres.current, rumbo); }, [Math.round(rumbo / 10), !!mapa.current]);
 
   // La distancia elegida manda: 2 cuadras muestra 2 cuadras a la redonda, 1 km muestra 1 km, etc.
   useEffect(() => {

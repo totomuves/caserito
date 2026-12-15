@@ -64,13 +64,28 @@ function momentosActivos(fecha = new Date()) {
   return Object.keys(tabla).filter((k) => h >= tabla[k][0] && h < tabla[k][1]);
 }
 
+
+// Hora en formato chileno de 24 h ("13:00"), con "mañana" o el día si no es hoy
+const DIAS_CORTOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+function hhmm(f) { return `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`; }
+export function cuandoTermina(fecha) {
+  const f = new Date(fecha);
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const dia = new Date(f); dia.setHours(0, 0, 0, 0);
+  const dias = Math.round((dia - hoy) / 86400000);
+  if (dias <= 0) return `hasta las ${hhmm(f)}`;
+  if (dias === 1) return `hasta mañana ${hhmm(f)}`;
+  if (dias < 7) return `hasta el ${DIAS_CORTOS[f.getDay()]} ${hhmm(f)}`;
+  return `hasta el ${f.getDate()} ${f.toLocaleDateString('es-CL', { month: 'short' }).replace('.', '')}`;
+}
+
 // Reloj que corre solo (no re-dibuja todo el Inicio cada segundo)
 function Reloj({ hasta, style }) {
   const [, setTic] = useState(0);
   useEffect(() => { const id = setInterval(() => setTic((x) => x + 1), 1000); return () => clearInterval(id); }, []);
   const s = Math.max(0, Math.round((new Date(hasta).getTime() - Date.now()) / 1000));
   const txt = s >= 3600
-    ? `hasta ${new Date(hasta).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}`
+    ? cuandoTermina(hasta)
     : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   return <Text style={style}>⏱ {txt}</Text>;
 }
@@ -421,7 +436,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
       ))}
     </ScrollView>
   ) : null;
-  const hora12 = (d) => new Date(d.termina_at).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+  const hora12 = (d) => hhmm(new Date(d.termina_at));
   const cercanos = drops.filter((d) => d.dentro_del_radio || d.cuadras <= 2).length;
   // La cabecera amarilla es donde Dropper te habla: si te sumaste a un drop, te guía hasta la puerta
   const ahoraMs = Date.now();
@@ -451,8 +466,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
     const mq = minutosQuedan(d);
     const fin = new Date(d.termina_at);
     const queda = mq <= 90 ? t(`queda ${Math.max(1, mq)} min`, `${Math.max(1, mq)} min left`)
-      : mq <= 60 * 20 ? t(`hasta las ${fin.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}`, `until ${fin.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`)
-      : t(`hasta el ${fin.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}`, `until ${fin.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`);
+      : t(cuandoTermina(fin), `until ${fin.toLocaleDateString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`);
     const meta = `⏱ ${queda} · ${d.quedan} ${t('cupos', 'left')}`;
     const paso = rutaGuia && rutaGuia.id === d.drop_id && pos ? proximoPaso(rutaGuia.ruta, pos) : null;
     const indicacion = paso && paso.texto ? (paso.a > 15 ? t(`En ${Math.round(paso.a / 10) * 10} m: ${paso.texto.charAt(0).toLowerCase()}${paso.texto.slice(1)}`, `In ${Math.round(paso.a / 10) * 10} m: ${paso.texto}`) : paso.texto) : null;
@@ -966,7 +980,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
                 <Text style={{ fontFamily: F.negrita, fontSize: 17 }} numberOfLines={1}>{d.local_nombre}</Text>
                 <FraseGlosario texto={(d.frase || d.titulo).toUpperCase()} colorAyuda={C.rojoTexto} numberOfLines={3} style={{ ...letrista, fontSize: 14, lineHeight: 18 }} />
                 <Text style={{ fontFamily: F.media, fontSize: 13, color: C.gris }}>
-                  {cuad(d.cuadras)} · {t('hasta las', "hasta")} {new Date(d.termina_at).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}
+                  {cuad(d.cuadras)} · {cuandoTermina(d.termina_at)}
                 </Text>
                 {d.tipo === 'grupal' && d.nivel_actual ? <Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.azul }}>{t('Nivel actual', "Ahora")}: {d.nivel_actual}</Text> : null}
               </Pressable>
@@ -983,7 +997,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
                   <Text style={{ fontFamily: F.negrita, fontSize: 11, color: C.rojoTexto, textTransform: 'uppercase' }}>{tur ? categoriaTur(d.categoria, lang) || textoCategoria(d.categoria) : textoCategoria(d.categoria)} · {t('quedan', "quedan:")} {d.quedan}</Text>
                   <Text style={{ ...letrista, fontSize: 18 }} numberOfLines={1}>{d.local_nombre}</Text>
                   <Text style={{ fontFamily: F.media, fontSize: 12, color: C.gris }}>
-                    {cuad(d.cuadras)} · {t('hasta las', "hasta")} {new Date(d.termina_at).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}
+                    {cuad(d.cuadras)} · {cuandoTermina(d.termina_at)}
                   </Text>
                   {d.tipo === 'grupal' && d.nivel_actual ? <Text style={{ fontFamily: F.negrita, fontSize: 12, color: C.azul }}>{t('Nivel actual', "Ahora")}: {d.nivel_actual}</Text> : null}
                 </View>

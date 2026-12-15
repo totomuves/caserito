@@ -18,7 +18,7 @@ const DIA = 24 * 3600 * 1000;
 
 function inicioDia(f) { const x = new Date(f); x.setHours(0, 0, 0, 0); return x; }
 function mismoDia(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
-function hora(f) { return new Date(f).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }); }
+function hora(f) { return new Date(f).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
 function faltan(f) {
   const m = Math.round((new Date(f).getTime() - Date.now()) / 60000);
   if (m < 60) return `${Math.max(0, m)} min`;

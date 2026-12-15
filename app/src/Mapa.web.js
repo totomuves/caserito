@@ -4,7 +4,7 @@ import { C, R, cuadras, textoCategoria, ESTILO } from './tema';
 import { figuraDe } from './componentes';
 import { arteHtml } from './arteLocal';
 import { CSS_PINES, laminaPinHtml, tamLamina, posterPinHtml, tamPoster, separarPines } from './pinesWeb';
-import { conectarCalles, CSS_CALLES } from './callesWeb';
+import { conectarCalles, CSS_CALLES, capasMapa, etiquetasDerechas } from './callesWeb';
 import { paletaLocal, especialidad, COLOR_TIPO, urgente, etiquetaTag, centroPin, figuraPin, RUTA_PIN, filtrar, useCoordenadas, useLocalesMapa, useTiendasOsm, SelectorBarrios, FiltrosMapa, localPasa, HojaMapa, ALTO_HOJA, traerRuta, BarraRuta, separarPuntos } from './MapaComun';
 import { caminar } from './Drop';
 import { useRumbo, pedirPermisoRumbo, brujulaGuardada, guardarBrujula } from './rumbo';
@@ -115,6 +115,7 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
   const altoHoja = escritorio ? 0 : hojaAbierta ? ALTO_HOJA.abierta : ALTO_HOJA.bajada; // en escritorio los drops van en la columna izquierda
   const rumbo = useRumbo(brujula);
   const rumboRef = useRef(0);
+  const capaNombres = useRef(null);
   const yoRef = useRef(null); yoRef.current = yo;
   const posRef = useRef(null); posRef.current = pos;
   const brujulaRef = useRef(brujula);
@@ -165,17 +166,7 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
     marcarZoom();
     m.on('zoomend', () => { setCerca(m.getZoom() >= 16); marcarZoom(); });
     // CARTO ahora pide una llave gratis (carto.com/basemaps/apikey). Sin llave, usamos OpenStreetMap.
-    if (LLAVE_CARTO) {
-      L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${LLAVE_CARTO}`, {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-      }).addTo(m);
-    } else {
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(m);
-    }
+    capaNombres.current = capasMapa(L, m, LLAVE_CARTO);
     capaBarrios.current = L.layerGroup().addTo(m);
     capa.current = L.layerGroup().addTo(m);
     capaLugares.current = L.layerGroup().addTo(m);
@@ -232,6 +223,9 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
     // Modo seguir: mientras caminas, el mapa te acompaña (se apaga si mueves el mapa con el dedo)
     if (seguir.current) m.panTo(aMi(m, [yo.lat, yo.lng], m.getZoom()), { animate: true, duration: 0.5 });
   }, [yo && yo.lat, yo && yo.lng, !!mapa.current]);
+
+  // Nombres de calles: se esconden si el mapa queda dado vuelta
+  useEffect(() => { etiquetasDerechas(mapa.current, capaNombres.current, brujula ? rumbo : 0); }, [brujula, Math.round(rumbo / 10)]);
 
   // Con la brújula, al girar tu punto se queda a 3/4 hacia abajo
   useEffect(() => {
