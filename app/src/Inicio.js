@@ -726,6 +726,20 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
   // Inicio simple: momento del día → un drop destacado que rota → para ti → a pasos de ti
   const COLORES_HERO = [C.rojo, C.azul, C.negro];
   const heroLista = paraTi.slice(0, 3).map((x) => x.d);
+  // Pregunta de mayoría de edad (aparece solo si hay drops de bares cerca y aún no respondes)
+  const bloqueMayor = preguntaMayor ? (
+        <View style={{ marginHorizontal: 16, marginTop: 10, borderRadius: R(14), borderWidth: 2.5, borderColor: C.negro, backgroundColor: '#FFFFFF', padding: 14, gap: 10 }}>
+          <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>{t('Hay drops de bares cerca. ¿Eres mayor de 18?', 'There are bar drops nearby. Are you 18 or older?')}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Pressable onPress={() => alResponderMayor('si')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: R(12), backgroundColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{t('Sí, soy mayor', 'Yes, I am')}</Text>
+            </Pressable>
+            <Pressable onPress={() => alResponderMayor('no')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: R(12), borderWidth: 1.5, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 14 }}>{t('No', 'No')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null;
   const bloqueHero = (
     <Destacado lista={heroLista} render={(d, k) => {
       const a = ahorro(d);
@@ -863,19 +877,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
         <Pressable onPress={alVerMapa} accessibilityRole="button"><Text style={{ fontFamily: F.negrita, fontSize: 13, color: C.gris }}>{t('Ver en el mapa', 'Ver mapa')}</Text></Pressable>
       </View>
       {selectorDistancia}
-      {preguntaMayor ? (
-        <View style={{ marginHorizontal: 16, marginTop: 10, borderRadius: R(14), borderWidth: 2.5, borderColor: C.negro, backgroundColor: '#FFFFFF', padding: 14, gap: 10 }}>
-          <Text style={{ fontFamily: F.negrita, fontSize: 15 }}>{t('Hay drops de bares cerca. ¿Eres mayor de 18?', 'There are bar drops nearby. Are you 18 or older?')}</Text>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable onPress={() => alResponderMayor('si')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: R(12), backgroundColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: F.negrita, fontSize: 14, color: '#FFFFFF' }}>{t('Sí, soy mayor', 'Yes, I am')}</Text>
-            </Pressable>
-            <Pressable onPress={() => alResponderMayor('no')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: R(12), borderWidth: 1.5, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: F.negrita, fontSize: 14 }}>{t('No', 'No')}</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
+      {bloqueMayor}
       <FranjaLanzamiento t={t} />
       {paseo && comoLlegar ? (
         <Pressable onPress={() => comoLlegar({ ...paseo[paseo.length - 1], nombre: t(`Paseo de ${momento.nombre}: ${paseo.length} drops`, `${momento.nombre} walk: ${paseo.length} drops`), paradas: paseo })} accessibilityRole="button"
@@ -1113,6 +1115,7 @@ export default function Inicio({ drops, usuario, lejos, alAbrir, alRefrescar, al
             <>
           {botonesMomento}
           {enLugar ? bloqueLugar : null}
+          {bloqueMayor}
           {bloqueHero}
           {vacioSimple}
           {fila('parati', t('Para ti', 'For you'), filaParaTiSimple, (d) => porqueDe[d.drop_id] || cuad(d.cuadras))}

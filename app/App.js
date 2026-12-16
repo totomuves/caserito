@@ -450,7 +450,7 @@ function Caserito() {
             <Locales usuario={usuario} pos={pos} drops={drops} barrios={barrios} lugares={lugares} alAbrir={abrir} alAbrirLugar={setLugarAbierto} seguidos={seguidos} alSeguir={alternarSeguir}
               alComoLlegar={(d) => { setDestino(d); setAbierto(null); setLugarAbierto(null); setPestana('inicio'); }} />
           ) : pestana === 'tu' ? (
-            <Cuenta key={usuario.id} usuario={usuario} alAyuda={() => setPestana('ayuda')} radio={radio} alCambiarRadio={setRadio} />
+            <Cuenta key={usuario.id} mayor={mayor} alCambiarMayor={setMayor} usuario={usuario} alAyuda={() => setPestana('ayuda')} radio={radio} alCambiarRadio={setRadio} />
           ) : pestana === 'mapa' ? (escritorio ? null : (
             <Mapa escritorio={escritorio} drops={dropsDelMapa} pos={visita ? { lat: visita.lat, lng: visita.lng } : lejos ? (centroLejos || { ...BARRIO_ITALIA }) : pos} yo={pos && !pos.aprox ? pos : null} alAbrir={abrir} barrios={barrios} visita={visita} alVisitar={setVisita} lugares={lugares} alAbrirLugar={setLugarAbierto} destino={destino} alCerrarRuta={() => setDestino(null)} alComoLlegarMapa={setDestino} alAbrirLocal={setFichaLocal} />)
           ) : (

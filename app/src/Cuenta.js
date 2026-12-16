@@ -21,7 +21,7 @@ const DISTANCIAS = [
   { m: 1000, es: '10 cuadras', en: '10 blocks' }, { m: 3000, es: '30 cuadras', en: '30 blocks' },
 ];
 
-export default function Cuenta({ usuario, alAyuda, radio = 3000, alCambiarRadio = () => {} }) {
+export default function Cuenta({ mayor = null, alCambiarMayor = () => {}, usuario, alAyuda, radio = 3000, alCambiarRadio = () => {} }) {
   const { t, tur, setTur } = useIdioma();
   const anonimo = !!usuario.is_anonymous || !usuario.email;
   const [apodo, setApodo] = useState('');
@@ -78,6 +78,19 @@ export default function Cuenta({ usuario, alAyuda, radio = 3000, alCambiarRadio 
           })}
         </View>
         <Text style={{ fontFamily: F.normal, fontSize: 12, color: C.gris }}>{t('1 cuadra ≈ 100 m · 10 cuadras ≈ 12 min a pie', '1 block ≈ 100 m')}</Text>
+      </View>
+
+      <View style={tarjeta}>
+        <Text style={{ ...letrista, fontSize: 18 }}>{t('¿ERES MAYOR DE 18?', 'ARE YOU 18+?')}</Text>
+        <Text style={{ fontFamily: F.normal, fontSize: 14 }}>{t('Para ver drops de bares y tragos (categoría Tomar).', 'To see bar and drinks drops.')}</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {[['si', t('Sí, soy mayor', 'Yes')], ['no', t('No', 'No')]].map(([v, txt]) => (
+            <Pressable key={v} onPress={() => alCambiarMayor(v)} accessibilityRole="radio" accessibilityState={{ checked: mayor === v }}
+              style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 14, borderWidth: 2, borderColor: C.negro, backgroundColor: mayor === v ? C.negro : '#FFFFFF', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: F.negrita, fontSize: 14, color: mayor === v ? '#FFFFFF' : C.negro }}>{txt}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
 
       <View style={tarjeta}>
