@@ -43,7 +43,7 @@ export const ESTILO = [
 export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null }) {
   const [ruta, setRuta] = useState(null);
   // Mapa libre: solo te sigue con la brújula prendida; el botón azul centra una vez
-  const [siguiendo, setSiguiendo] = useState(() => !!brujulaGuardada());
+  const [siguiendo, setSiguiendo] = useState(false); // mapa libre siempre; el botón azul centra una vez
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
   const [hojaAbierta, setHojaAbierta] = useState(true);
   const altoHoja = hojaAbierta ? ALTO_HOJA.abierta : ALTO_HOJA.bajada;
@@ -127,7 +127,7 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
             strokeColor="#E30A2F" strokeWidth={6} lineDashPattern={ruta ? undefined : [8, 10]} />
         ) : null}
       </MapView>
-      <Pressable onPress={() => { guardarBrujula(!brujula); setBrujula(!brujula); setSiguiendo(!brujula); }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula"
+      <Pressable onPress={() => { guardarBrujula(!brujula); setBrujula(!brujula); }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula"
         style={{ position: 'absolute', right: 12, bottom: altoHoja + 66, zIndex: 950, width: 46, height: 46, borderRadius: 14, backgroundColor: brujula ? C.amarillo : '#FFFFFF', borderWidth: 2, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontSize: 20 }}>🧭</Text>
       </Pressable>

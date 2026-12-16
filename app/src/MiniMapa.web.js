@@ -130,7 +130,7 @@ export default function MiniMapa({ pos, yo, drops = [], alAbrir = () => {}, alVe
     m.on('drag', () => {
       if (!inicio) return;
       const q = m.latLngToContainerPoint(m.getCenter());
-      if (Math.hypot(q.x - inicio.x, q.y - inicio.y) < 30) return;
+      if (Math.hypot(q.x - inicio.x, q.y - inicio.y) < 8) return;
       inicio = null;
       if (!libreRef.current) { setLibre(true); setBrujula(false); }
     });

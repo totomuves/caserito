@@ -108,7 +108,7 @@ function conYoAbajo(m, ll, z, rumbo, tapado) {
 
 export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null, escritorio = false }) {
   const capaRuta = useRef(null);
-  // El mapa queda LIBRE: solo te sigue con la brújula prendida. "Ir a mi ubicación" centra una vez.
+  // El mapa queda LIBRE siempre: nunca te persigue. Se centra al abrir, al llegar tu primera ubicación y al tocar el botón azul.
   const seguir = useRef(false);
   const centradoInicial = useRef(false);
   // Brújula: el mapa gira con el teléfono (modo caminar: te sigue y no se arrastra)
@@ -190,7 +190,7 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
     m.on('dragend', () => { inicio = null; });
     mapa.current = m;
     { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], 16), 16, { animate: false }); }
-    if (brujula && yo) { seguir.current = true; setSiguiendo(true); m.setView(aMi(m, [yo.lat, yo.lng], 17), 17, { animate: false }); } // brújula encendida desde el inicio: modo caminar
+    if (brujula && yo) m.setView(aMi(m, [yo.lat, yo.lng], 17), 17, { animate: false }); // brújula encendida desde el inicio
     if (yo) centradoInicial.current = true;
     setTimeout(() => { m.invalidateSize(); if (!vista) { const a = yo || pos; m.setView(aMi(m, [a.lat, a.lng], m.getZoom()), m.getZoom(), { animate: false }); } }, 60);
     // si cambia el tamaño (escritorio: la columna izquierda se abre o se cierra), Leaflet vuelve a medir
@@ -221,7 +221,6 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
     }
     // Primera ubicación real: se centra una sola vez. Después solo te acompaña con la brújula (se apaga si mueves el mapa)
     if (!centradoInicial.current && !vista) { centradoInicial.current = true; m.setView(aMi(m, [yo.lat, yo.lng], m.getZoom()), m.getZoom(), { animate: false }); }
-    else if (seguir.current) m.panTo(aMi(m, [yo.lat, yo.lng], m.getZoom()), { animate: true, duration: 0.5 });
   }, [yo && yo.lat, yo && yo.lng, !!mapa.current]);
 
   // Nombres de calles: se esconden si el mapa queda dado vuelta
@@ -243,7 +242,7 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
   // Ir a un barrio (o volver a "Aquí", a tu ubicación real)
   function irA(b) {
     // "Ir a mi ubicación" centra una vez y deja el mapa libre (te sigue solo con la brújula)
-    seguir.current = !b && brujulaRef.current; setSiguiendo(!b && brujulaRef.current);
+    seguir.current = false; setSiguiendo(false);
     setVista(b);
     setSel(null);
     const aqui = yo || pos;
@@ -344,7 +343,7 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
           const m = mapa.current;
           if (brujula) { setBrujula(false); guardarBrujula(false); seguir.current = false; setSiguiendo(false); return; }
           if (!(await pedirPermisoRumbo())) return;
-          setBrujula(true); guardarBrujula(true); seguir.current = true; setSiguiendo(true);
+          setBrujula(true); guardarBrujula(true); // gira el mapa, pero no lo amarra a ti
           if (m) { const a = yo || pos; const z = Math.max(m.getZoom(), 17); m.setView(aMi(m, [a.lat, a.lng], z), z, { animate: false }); }
         }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula: girar el mapa con el teléfono"
         style={{ position: 'absolute', right: 12, bottom: altoHoja + 66, zIndex: 950, width: 46, height: 46, borderRadius: R(14), backgroundColor: brujula ? C.amarillo : C.papel, borderWidth: 3, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
