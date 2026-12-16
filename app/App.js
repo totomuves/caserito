@@ -73,7 +73,8 @@ function Caserito() {
   const [mayor, setMayorState] = useState(null); // null = no ha respondido · 'si' · 'no'
   useEffect(() => { AsyncStorage.getItem('dropper_mayor').then((v) => v && setMayorState(v)).catch(() => {}); }, []);
   const setMayor = (v) => { setMayorState(v); AsyncStorage.setItem('dropper_mayor', v).catch(() => {}); };
-  const esDeAlcohol = (d) => tieneCategoria(d, 'tomar');
+  // Solo cuenta la categoría PRINCIPAL: una taquería que también vende tragos no esconde sus tacos
+  const esDeAlcohol = (d) => d.categoria === 'tomar';
   const drops = React.useMemo(() => (mayor === 'si' ? dropsTodos : dropsTodos.filter((d) => !esDeAlcohol(d))), [dropsTodos, mayor]);
   const hayDeAlcohol = mayor === null && dropsTodos.some(esDeAlcohol);
   const [pestana, setPestana] = useState('inicio');
