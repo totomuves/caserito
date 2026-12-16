@@ -285,11 +285,14 @@ function Caserito() {
     }
     let data = [], error = null;
     if (!pos.aprox) {
-      let r = await supabase.rpc('drops_cerca', { lat: pos.lat, lng: pos.lng, radio_m: radio });
+      // La app muestra la distancia redondeada a cuadras de 100 m (520 m = "5 cuadras"):
+      // se busca hasta el borde de esa cuadra para que todo lo que dice "5 cuadras" entre en "hasta 5 cuadras"
+      const radioBusqueda = radio + 49;
+      let r = await supabase.rpc('drops_cerca', { lat: pos.lat, lng: pos.lng, radio_m: radioBusqueda });
       // Si viene vacío pero ya estabas viendo drops cerca, confirmamos una vez más antes de borrarlos
       if (!r.error && !(r.data || []).length && dropsRef.current.some((d) => !d.lejos_marca && new Date(d.termina_at) > new Date())) {
         await new Promise((ok) => setTimeout(ok, 1500));
-        r = await supabase.rpc('drops_cerca', { lat: pos.lat, lng: pos.lng, radio_m: radio });
+        r = await supabase.rpc('drops_cerca', { lat: pos.lat, lng: pos.lng, radio_m: radioBusqueda });
       }
       data = r.data || []; error = r.error;
       setDiag((x) => ({ ...x, radio, cerca: data.length, errorCerca: error ? error.message : '', lat: pos.lat, lng: pos.lng, precision: pos.precision }));
