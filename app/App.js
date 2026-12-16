@@ -21,6 +21,7 @@ import Inicio from './src/Inicio';
 import Locales, { FichaLocal } from './src/Locales';
 import { useVozACasa, HojaApuro } from './src/ACasa';
 import Logo from './src/Logo';
+import { medir } from './src/medicion';
 import Mapa from './src/Mapa';
 import Album from './src/Album';
 import Drop from './src/Drop';
@@ -219,6 +220,7 @@ function Caserito() {
   }, [usuario, posBusqueda && Math.round(posBusqueda.lat * 100), posBusqueda && Math.round(posBusqueda.lng * 100)]);
   // Camino a casa a pie: voz con indicaciones y ánimo según el ritmo
   const [apuro, setApuro] = useState(false);
+  useEffect(() => { medir('pantalla', { nombre: pestana }); }, [pestana]);
   // Escritorio (web ancho): dos columnas, drops a la izquierda y mapa fijo a la derecha; pestañas arriba
   const { width: anchoVentana } = useWindowDimensions();
   const escritorio = Platform.OS === 'web' && anchoVentana >= 1000;

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { medir } from './medicion';
 import { Image, Linking, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { Path } from 'react-native-svg';
@@ -19,7 +20,17 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
   const [nota, setNota] = useState(null);
   const [destino, setDestino] = useState(null);
 
-  useEffect(() => { registrar(drop.drop_id, 'vista'); }, [drop.drop_id]);
+  useEffect(() => {
+    registrar(drop.drop_id, 'vista');
+    medir('ver_drop', { item_id: drop.drop_id, item_name: `${drop.local_nombre} · ${drop.titulo}`, item_category: drop.categoria, value: drop.precio || 0, currency: 'CLP' });
+  }, [drop.drop_id]);
+  // Canje: cuando el cajero escanea, se mide una vez (es la conversión que importa)
+  const yaCanjeado = useRef(null);
+  useEffect(() => {
+    if (!mio) return;
+    if (yaCanjeado.current === false && mio.canjeado_at) medir('canje', { transaction_id: mio.codigo, item_name: `${drop.local_nombre} · ${drop.titulo}`, value: drop.precio || 0, currency: 'CLP' });
+    yaCanjeado.current = !!mio.canjeado_at;
+  }, [mio && mio.canjeado_at]);
   useEffect(() => {
     supabase.from('participaciones').select('codigo, canjeado_at')
       .eq('drop_id', drop.drop_id).eq('usuario_id', usuario.id).maybeSingle()
@@ -55,6 +66,7 @@ export default function Drop({ drop, usuario, alCerrar, alComoLlegar = null, sig
     const { data, error } = await supabase.rpc('sumarme', { p_drop: drop.drop_id });
     if (error) { setError(explicar(error)); return; }
     setMio({ codigo: data, canjeado_at: null });
+    medir('me_sumo', { item_id: drop.drop_id, item_name: `${drop.local_nombre} · ${drop.titulo}`, value: drop.precio || 0, currency: 'CLP' });
     // Caserito aprende: te tinca esta categoría
     await supabase.from('gustos').upsert(
       { usuario_id: usuario.id, etiqueta: 'Te tinca: ' + textoCategoria(drop.categoria).toLowerCase(), categoria: drop.categoria, origen: 'aprendido' },

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { medir } from './medicion';
 import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { supabase, explicar } from './supabase';
 import { C, F, letrista, R, ESTILO } from './tema';
@@ -142,6 +143,7 @@ function CrearCuenta({ laminas, apodo }) {
     const { error } = await supabase.auth.verifyOtp({ email: correo.trim().toLowerCase(), token, type: modo === 'guardar' ? 'email_change' : 'email' });
     setOcupado(false);
     if (error) { setMsg(explicar(error)); return; }
+    if (modo === 'guardar') medir('cuenta_guardada', { method: 'email' });
     if (modo === 'guardar' && apodo.trim()) await supabase.rpc('guardar_apodo', { p_apodo: apodo });
     await supabase.auth.refreshSession();
   }

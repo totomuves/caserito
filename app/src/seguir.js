@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { medir } from './medicion';
 import { Platform, Share, Linking } from 'react-native';
 import { supabase } from './supabase';
 
@@ -43,6 +44,7 @@ export async function compartirDrop(d, t = (a) => a) {
   const texto = t(`${d.local_nombre} soltó un drop en Dropper: ${d.frase || d.titulo}`, `${d.local_nombre} dropped a deal on Dropper: ${d.frase || d.titulo}`);
   const url = linkDrop(d);
   registrar(d.drop_id, 'compartir');
+  medir('compartir', { method: 'share', content_type: 'drop', item_id: d.drop_id });
   if (Platform.OS === 'web') {
     try {
       if (navigator.share) { await navigator.share({ text: texto, url }); return; }
