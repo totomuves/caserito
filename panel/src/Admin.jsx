@@ -92,7 +92,8 @@ function Resumen({ irA }) {
         <div className="stat"><b>{k.caseritos}</b><span>caseritos en total</span></div>
         <div className="stat"><b>{k.caseritos ? Math.round((k.caseritos_vuelven / k.caseritos) * 100) : 0}%</b><span>vuelve a canjear</span></div>
         <div className="stat"><b>{conv === null ? '–' : conv + '%'}</b><span>de los anotados canjea</span></div>
-        <div className="stat"><b>{k.con_cuenta}</b><span>con cuenta guardada</span></div>
+        <div className="stat"><b>{(k.visitas || 0).toLocaleString('es-CL')}</b><span>personas en total (con y sin cuenta)</span></div>
+        <div className="stat"><b>{(k.con_cuenta || 0).toLocaleString('es-CL')}</b><span>con cuenta guardada{k.visitas ? ` · ${Math.round((k.con_cuenta / k.visitas) * 100)}%` : ''}</span></div>
         <div className="stat"><b>{k.visitas_semana}</b><span>visitas nuevas (7 días)</span></div>
         <div className="stat"><b>{k.locales}</b><span>locales activos</span></div>
         <div className="stat" style={{ background: k.locales_pendientes ? 'var(--amarillo)' : undefined }}><b>{k.locales_pendientes}</b><span style={{ color: 'var(--negro)' }}>por aprobar</span></div>
