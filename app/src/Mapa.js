@@ -42,7 +42,8 @@ export const ESTILO = [
 // Mapa en el teléfono (Apple Maps / Google Maps). En la web se usa Mapa.web.js
 export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbrir, barrios = [], visita = null, alVisitar = () => {}, lugares = [], alAbrirLugar = () => {}, destino = null, alCerrarRuta = () => {}, alComoLlegarMapa = null }) {
   const [ruta, setRuta] = useState(null);
-  const [siguiendo, setSiguiendo] = useState(true);
+  // Mapa libre: solo te sigue con la brújula prendida; el botón azul centra una vez
+  const [siguiendo, setSiguiendo] = useState(() => !!brujulaGuardada());
   const [brujula, setBrujula] = useState(() => brujulaGuardada());
   const [hojaAbierta, setHojaAbierta] = useState(true);
   const altoHoja = hojaAbierta ? ALTO_HOJA.abierta : ALTO_HOJA.bajada;
@@ -126,12 +127,12 @@ export default function Mapa({ alAbrirLocal = null, drops, pos, yo = null, alAbr
             strokeColor="#E30A2F" strokeWidth={6} lineDashPattern={ruta ? undefined : [8, 10]} />
         ) : null}
       </MapView>
-      <Pressable onPress={() => { guardarBrujula(!brujula); setBrujula(!brujula); setSiguiendo(true); }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula"
+      <Pressable onPress={() => { guardarBrujula(!brujula); setBrujula(!brujula); setSiguiendo(!brujula); }} accessibilityRole="switch" accessibilityState={{ checked: brujula }} accessibilityLabel="Brújula"
         style={{ position: 'absolute', right: 12, bottom: altoHoja + 66, zIndex: 950, width: 46, height: 46, borderRadius: 14, backgroundColor: brujula ? C.amarillo : '#FFFFFF', borderWidth: 2, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontSize: 20 }}>🧭</Text>
       </Pressable>
       {!siguiendo ? (
-        <Pressable onPress={() => setSiguiendo(true)} accessibilityRole="button" accessibilityLabel="Seguir mi ubicación"
+        <Pressable onPress={() => { const c = desde || pos; if (mapa.current && c) mapa.current.animateCamera({ center: { latitude: c.lat, longitude: c.lng } }, { duration: 500 }); }} accessibilityRole="button" accessibilityLabel="Ir a mi ubicación"
           style={{ position: 'absolute', right: 12, bottom: altoHoja + 10, zIndex: 950, width: 46, height: 46, borderRadius: 14, backgroundColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: '#1D4ED8', borderWidth: 3, borderColor: '#FFFFFF' }} />
         </Pressable>
