@@ -91,5 +91,12 @@
     d.querySelector('[data-no]').onclick = function () { guardar(CLAVE, 'no'); d.remove(); };
     document.body.appendChild(d);
   }
-  if (document.body) aviso(); else document.addEventListener('DOMContentLoaded', aviso);
+  // Aparece después de un rato, para no interrumpir lo primero que la persona ve:
+  // a los 12 segundos, o 4 segundos después de que empiece a mirar (tocar o desplazarse), lo que pase primero
+  var mostrado = false;
+  function mostrar() { if (mostrado) return; mostrado = true; if (document.body) aviso(); else document.addEventListener('DOMContentLoaded', aviso); }
+  setTimeout(mostrar, 12000);
+  ['scroll', 'touchstart', 'click'].forEach(function (ev) {
+    window.addEventListener(ev, function una() { window.removeEventListener(ev, una, true); setTimeout(mostrar, 4000); }, { capture: true, passive: true, once: true });
+  });
 })();
